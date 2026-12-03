@@ -4,6 +4,8 @@
 
 > Deepfake-proof identity verification. Open protocol, minimal dependencies.
 
+**Needs:** Node.js 24+ or a browser. Word derivation needs no network or account; Nostr relays and keys only for the optional nostr, beacon and sync modules. No money.
+
 [![npm](https://img.shields.io/npm/v/canary-kit)](https://www.npmjs.com/package/canary-kit)
 [![CI](https://github.com/forgesworn/canary-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/forgesworn/canary-kit/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)

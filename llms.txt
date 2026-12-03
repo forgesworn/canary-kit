@@ -2,6 +2,8 @@
 
 > Spoken secrets. Silent alerts. Dead man's switch. canary-kit is a minimal-dependency TypeScript library for deepfake-proof identity verification: spoken-word tokens derived from shared secrets, with built-in duress signalling, liveness heartbeats, and encrypted location beacons. Open protocol.
 
+Needs: Node.js 24+ or a browser. Word derivation needs no network or account; Nostr relays and keys only for the optional nostr, beacon and sync modules. No money.
+
 Interactive demo: https://canary.trotters.cc/
 GitHub: https://github.com/forgesworn/canary-kit
 
