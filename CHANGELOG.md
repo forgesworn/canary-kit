@@ -1,3 +1,11 @@
+## 2.14.0 (2026-12-13)
+
+### Features
+
+- add two-word call checks, duress generation and one-use handoffs (#128)
+
+
+
 ## 2.13.0 (2026-11-14)
 
 ### Features
