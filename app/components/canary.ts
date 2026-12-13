@@ -1,8 +1,11 @@
 // Shared artwork for the public start page and the first group.
 import songbird from '../assets/songbird.webp'
 
-// The portable HTML file has no adjacent site or calculator.
-export const homeLink = globalThis.location?.protocol === 'file:' ? '' : 'href="../" aria-label="Canary home"'
+// The portable build omits the manifest and has no adjacent site or calculator.
+const hosted = typeof document !== 'undefined' && document.querySelector('link[rel="manifest"]')
+const installed = globalThis.matchMedia?.('(display-mode: standalone)').matches ||
+  (globalThis.navigator as Navigator & { standalone?: boolean })?.standalone
+export const homeLink = hosted ? `href="${installed ? '../index.html' : '../'}" aria-label="Canary home"` : ''
 
 export const canaryMark = `
   <svg class="canary-mark" viewBox="0 0 42 42" aria-hidden="true" fill="currentColor">

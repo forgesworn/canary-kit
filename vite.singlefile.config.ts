@@ -50,7 +50,7 @@ export default defineConfig({
     rollupOptions: {
       // Exclude MapLibre from the single-file bundle — it's lazy-loaded from
       // CDN when online. Keeps canary.html small for Signal/USB/airgapped use.
-      external: ['maplibre-gl', 'maplibre-gl/dist/maplibre-gl.css'],
+      external: ['maplibre-gl', 'maplibre-gl/dist/maplibre-gl.css', 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'],
     },
   },
 })

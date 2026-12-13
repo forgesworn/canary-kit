@@ -101,10 +101,13 @@ async function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
 
   // Try npm bundle first (normal build). Falls back to CDN for single-file build.
   try {
-    const [ml] = await Promise.all([
+    const [ml, worker] = await Promise.all([
       import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ])
+    // Vite hashes the JS bundle. MapLibre cannot infer its worker's URL.
+    ml.setWorkerUrl(worker.default)
     maplibregl = ml
     return ml
   } catch {

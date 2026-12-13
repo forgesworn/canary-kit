@@ -3,8 +3,11 @@ if (document.currentScript.hasAttribute('data-landing')) {
   function openLinkedApp() {
     const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
     const invite = /^#(?:(?:inv|j|ack|remote)\/|call$)/.test(location.hash)
-    if (invite || installed || location.pathname.endsWith('/app')) {
-      location.replace('./app/index.html' + location.hash)
+    // The previous manifest launched at the bare root. Installed users can
+    // still request the public page explicitly through the brand link.
+    const oldLaunch = installed && location.pathname.endsWith('/') && !location.hash
+    if (invite || oldLaunch || location.pathname.endsWith('/app')) {
+      location.replace('./app/index.html' + location.search + location.hash)
     }
   }
   openLinkedApp()

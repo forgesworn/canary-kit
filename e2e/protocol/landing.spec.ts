@@ -6,6 +6,10 @@ test.describe('Public Canary site', () => {
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Open Canary', exact: true })).toBeVisible({ timeout: 3000 })
     await expect(page.locator('#login-signet, #app, #offline-name')).toHaveCount(0)
+    await page.getByLabel('Try a mismatch').check()
+    await expect(page.getByRole('status')).toContainText('The words differ', { timeout: 2000 })
+    await page.getByLabel('Try a mismatch').uncheck()
+    await expect(page.getByRole('status').locator('.same')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Spoken Token' }).first()).toHaveAttribute('href', './spoken-token/index.html')
     await page.getByRole('link', { name: 'Open Canary', exact: true }).click()
     await expect(page).toHaveURL(/\/app\/(?:index\.html)?$/)
@@ -13,6 +17,16 @@ test.describe('Public Canary site', () => {
     await expect(page.getByRole('link', { name: 'Canary home' })).toHaveAttribute('href', '../')
     await page.getByRole('link', { name: 'Canary home' }).click()
     await expect(page.locator('#app')).toHaveCount(0)
+  })
+
+  test('an old installed launch opens the app and its logo can still show the site', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+    await page.goto('/?source=launch')
+    await expect(page).toHaveURL(/\/app\/index\.html\?source=launch$/, { timeout: 3000 })
+    await page.getByRole('link', { name: 'Canary home' }).click()
+    await expect(page.getByRole('link', { name: 'Open Canary', exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Try an example' }).click()
+    await expect(page.getByLabel('Try a mismatch')).toBeVisible()
   })
 
   test('a returning member can revisit the public site and reopen the same group', async ({ page }) => {

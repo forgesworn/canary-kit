@@ -3,7 +3,7 @@ const CACHE_NAME = self.canaryBuild?.cache ?? 'canary-site-dev'
 const APP_PAGE = './app/index.html'
 const pages = ['./index.html', APP_PAGE, './spoken-token/index.html']
 const staticFiles = [
-  ...pages, './manifest.json', './theme-init.js?v=3', './sw-register.js?v=2',
+  ...pages, './manifest.json', './theme-init.js?v=3', './sw-register.js?v=' + (self.canaryBuild?.cache ?? '2'),
   './favicon.svg', './icon-192.png', './icon-512.png',
   ...(self.canaryBuild?.assets ?? []),
 ]

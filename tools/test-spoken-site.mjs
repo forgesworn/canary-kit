@@ -159,6 +159,13 @@ try {
         assert.equal(new URL(manifest.start_url, origin).pathname, '/app/index.html')
         if (outDir) {
           await home.waitForFunction(() => navigator.serviceWorker.controller !== null)
+          const worker = new URL(await home.evaluate(() => navigator.serviceWorker.controller.scriptURL))
+          assert.match(worker.searchParams.get('v') ?? '', /^canary-site-[a-f0-9]{16}$/)
+          const cachedPaths = await home.evaluate(async () => {
+            const cache = await caches.open(new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v'))
+            return (await cache.keys()).map(request => new URL(request.url).pathname)
+          })
+          assert.ok(cachedPaths.some(path => path.startsWith('/assets/maplibre-gl-worker-')), 'Missing map worker module')
           await context.setOffline(true)
           await home.goto(origin + '/app/index.html')
           await home.locator('#login-signet').waitFor()

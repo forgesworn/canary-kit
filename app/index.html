@@ -16,7 +16,7 @@
   </head>
   <body>
     <header class="wrap">
-      <a class="brand" href="./" aria-label="Canary home">
+      <a class="brand" href="#top" aria-label="Canary home">
         <svg viewBox="0 0 42 42" aria-hidden="true" fill="currentColor">
           <path d="M4 36l3-8C11 18 18 19 21 11a8 8 0 0 1 15 1l5 2-6 2c-1 10-9 16-21 14l-7 7 1-5z"/>
           <circle cx="30" cy="11" r="1.8" fill="#102226"/>
@@ -61,11 +61,14 @@
           </div>
           <fieldset id="practice">
             <legend>Practice call</legend>
+            <input id="mismatch" type="checkbox">
+            <label for="mismatch">Try a mismatch</label>
             <div class="call"><span>The caller says</span><q>willow river</q></div>
             <div class="call"><span>Canary expects for them</span><b>willow <span class="same">river</span><span class="different">garden</span></b></div>
-            <label><input type="checkbox"> Try a mismatch</label>
-            <p class="same">Both phrases match. The caller said the expected words.</p>
-            <p class="different">The words differ. Stop and call back on a trusted number.</p>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <p class="same">Both phrases match. The caller said the expected words.</p>
+              <p class="different">The words differ. Stop and call back on a trusted number.</p>
+            </div>
             <small>Practice words only. Never use this example on a real call.</small>
           </fieldset>
         </div>

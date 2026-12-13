@@ -12,7 +12,7 @@ export default defineConfig({
   // Relative base so the build works on GitHub Pages and via file://
   base: './',
 
-  // Give each build an atomic offline copy of both pages and their dependencies.
+  // Give each build an offline copy of the site and its dependencies.
   plugins: [{
     name: 'canary-offline',
     apply: 'build',
@@ -25,8 +25,14 @@ export default defineConfig({
         for (const file of Object.values(bundle)) {
           if (file.type === 'asset' && file.fileName.endsWith('.html')) digest.update(file.source)
         }
-        const cache = 'canary-site-' + digest.digest('hex').slice(0, 16)
         const worker = readFileSync(resolve(__dirname, 'app/sw.js'), 'utf8')
+        digest.update(worker).update(readFileSync(resolve(__dirname, 'app/public/sw-register.js')))
+        const cache = 'canary-site-' + digest.digest('hex').slice(0, 16)
+        // The edge caches even unversioned JavaScript. Carry the build ID
+        // through registration so a new document installs its own worker.
+        const app = bundle['app/index.html']
+        if (app?.type !== 'asset') throw new Error('Missing app document')
+        app.source = String(app.source).replace('sw-register.js?v=2', 'sw-register.js?v=' + cache)
         const source = 'self.canaryBuild = ' + JSON.stringify({ cache, assets }) + '\n' + worker
         this.emitFile({ type: 'asset', fileName: 'sw.js', source })
       },
