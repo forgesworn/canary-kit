@@ -1,3 +1,11 @@
+## 2.14.1 (2026-12-13)
+
+### Bug Fixes
+
+- refuse ambiguous handoffs and exercise durable verification examples (#131)
+
+
+
 ## 2.14.0 (2026-12-13)
 
 ### Features
