@@ -1,10 +1,15 @@
 import { defineConfig } from 'vite'
 import { resolve } from 'node:path'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 export default defineConfig({
-  root: 'app',
+  root: 'app/app',
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')).version),
+  },
 
   resolve: {
     alias: {
@@ -20,7 +25,24 @@ export default defineConfig({
     },
   },
 
-  plugins: [viteSingleFile()],
+  plugins: [viteSingleFile(), {
+    name: 'canary-singlefile-policy',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const html = bundle['index.html']
+        if (html?.type !== 'asset') throw new Error('Missing standalone app')
+        const page = String(html.source)
+          .replace(/<script src="\.\.\/[^"]+"><\/script>/g, '')
+          .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]+>/g, '')
+        const script = page.match(/<script type="module"[^>]*>([\s\S]*?)<\/script>/)?.[1]
+        if (!script) throw new Error('Missing standalone script')
+        const hash = createHash('sha256').update(script).digest('base64')
+        html.source = page.replace("script-src 'self'", `script-src 'sha256-${hash}'; font-src data:`)
+      },
+    },
+  }],
 
   build: {
     outDir: resolve(__dirname, 'dist-single'),

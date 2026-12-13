@@ -73,7 +73,7 @@ test.describe('Canary and Signet production NostrConnect real-relay smoke', () =
     try {
       await createSignetIdentity(signetPage)
 
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await page.goto('/app/index.html', { waitUntil: 'domcontentloaded' })
       await page.locator('#login-signet').click()
       await expect(page.locator('#signet-login-dialog')).toBeVisible()
 

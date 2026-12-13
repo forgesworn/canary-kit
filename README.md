@@ -15,7 +15,9 @@
 
 **[Signet Vouch — private call checks](https://vouch.mysignet.app/)**
 
-Open `/spoken-token/index.html` on the interactive demo site to try the [two-way example and risk calculator](app/spoken-token/).
+The homepage explains Canary and includes a practice call. Choose **Open Canary** to use the [group app](app/app/) at `/app/`. Accounts and groups stay on the same browser origin. Older invitation and call links still open the app.
+
+Use `/spoken-token/index.html` for the [two-way example and risk calculator](app/spoken-token/).
 
 **[Interactive Demo](https://canary.trotters.cc/)** · [Protocol Spec](CANARY.md) · [Nostr Binding](NIP-CANARY.md) · [Integration Guide](INTEGRATION.md) · [Groups Protocol](GROUPS.md) · [Nostr Transport](NIP-XX.md) · [Threat Model](THREAT-MODEL.md) · [Regulatory](REGULATORY.md)
 

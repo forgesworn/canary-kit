@@ -18,6 +18,7 @@ export function formatInterval(seconds: number): string {
   const hours = Math.floor(seconds / 3600)
   if (hours >= 1) return `${hours}h`
 
+  if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)
   return `${minutes}m`
 }
@@ -47,8 +48,7 @@ function renderGroupItems(
     .map((group) => {
       const isActive = group.id === activeGroupId
       const modifier = isActive ? ' group-list__item--active' : ''
-      const preset = formatInterval(group.livenessInterval)
-      const windowLabel = formatInterval(group.livenessInterval)
+      const members = group.members.length
       // Resolve persona name from id for badge display
       const personaEntry = group.personaId ? Object.values(personas).find(p => p.id === group.personaId) : undefined
       const badge = personaEntry ? personaBadgeHtml(personaEntry.name) : ''
@@ -62,7 +62,7 @@ function renderGroupItems(
           ${hidden}
         >
           ${badge}<span class="group-list__name">${escapeHtml(group.name)}</span>
-          <span class="group-list__preset">${escapeHtml(preset)} · ${escapeHtml(windowLabel)}</span>
+          <span class="group-list__preset">${members} ${members === 1 ? 'member' : 'members'} · ${formatInterval(group.rotationInterval)} rotation</span>
         </button>
       `
     })
@@ -79,7 +79,7 @@ export function renderSidebar(container: HTMLElement): void {
   const { identity, groups, activeGroupId } = getState()
 
   container.innerHTML = `
-    <div class="sidebar__tagline">spoken-word verification</div>
+    <div class="sidebar__tagline">Your groups</div>
     ${renderIdentityBadge(identity)}
     <nav class="group-list" aria-label="Groups">
       ${renderGroupItems(groups, activeGroupId)}

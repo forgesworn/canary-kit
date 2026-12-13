@@ -154,7 +154,7 @@ test.describe('Signet NostrConnect browser flow', () => {
         ;(window as Window & { __CANARY_SIGNET_TEST_RELAYS__?: string[] }).__CANARY_SIGNET_TEST_RELAYS__ = [relayUrl]
       }, relay.url)
 
-      await page.goto('/')
+      await page.goto('/app/')
       await page.locator('#login-signet').click()
       await expect(page.locator('#signet-login-dialog')).toBeVisible()
 

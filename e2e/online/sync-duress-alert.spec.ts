@@ -14,7 +14,7 @@ test.describe('Online sync: duress alert', () => {
     const ctxA = await browser.newContext({ baseURL, bypassCSP: true })
     const pageA = await ctxA.newPage()
     await seedRelayUrl(pageA, relayUrl)
-    await pageA.goto('/')
+    await pageA.goto('/app/')
     await loginWithNsec(pageA, ALICE_NSEC)
     await createGroup(pageA, 'Duress Alert Test', { mode: 'online' })
     await expect(pageA.locator('#relay-status')).toBeVisible({ timeout: 5000 })
@@ -25,11 +25,11 @@ test.describe('Online sync: duress alert', () => {
     const ctxB = await browser.newContext({ baseURL, bypassCSP: true })
     const pageB = await ctxB.newPage()
     await seedRelayUrl(pageB, relayUrl)
-    await pageB.goto('/')
+    await pageB.goto('/app/')
     await loginWithNsec(pageB, BOB_NSEC)
 
     const hash = new URL(inviteUrl).hash
-    await pageB.goto(`${baseURL}/${hash}`)
+    await pageB.goto(`${baseURL}/app/${hash}`)
     await pageB.waitForSelector('#binary-join-modal[open]', { timeout: 5000 })
     await pageB.fill('#binary-join-confirm', confirmCode)
     await pageB.click('#binary-join-accept')

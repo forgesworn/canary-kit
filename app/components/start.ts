@@ -1,4 +1,4 @@
-import { canaryMark, firstSteps, songbirdArt } from './canary.js'
+import { canaryMark, firstSteps, homeLink, songbirdArt } from './canary.js'
 import { wireThemeToggle } from './header.js'
 import { escapeHtml } from '../utils/escape.js'
 
@@ -29,7 +29,7 @@ export function renderStart(app: HTMLElement, inviteContext: LoginInviteContext 
   app.innerHTML = `
     <div class="lock-screen start">
       <header class="start-bar">
-        <h1 class="start-brand">${canaryMark}CANARY</h1>
+        <h1><a class="start-brand" ${homeLink}>${canaryMark}CANARY</a></h1>
         <nav aria-label="About Canary">
           <button id="start-help" type="button" aria-haspopup="dialog">How it works</button>
           <button id="theme-toggle" class="start-theme" type="button"></button>
@@ -118,7 +118,7 @@ export function renderStart(app: HTMLElement, inviteContext: LoginInviteContext 
       </main>
 
       <footer class="start-bar start-footer">
-        <a href="./spoken-token/index.html" target="_blank" rel="noopener noreferrer">Spoken Token ${icon('external')}</a>
+        ${homeLink ? `<a href="../spoken-token/index.html" target="_blank" rel="noopener noreferrer">Spoken Token ${icon('external')}</a>` : ''}
         <a href="https://github.com/forgesworn/canary-kit" target="_blank" rel="noopener noreferrer">${icon('code')} Source on GitHub</a>
       </footer>
 

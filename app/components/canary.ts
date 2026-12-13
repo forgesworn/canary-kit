@@ -1,6 +1,9 @@
 // Shared artwork for the public start page and the first group.
 import songbird from '../assets/songbird.webp'
 
+// The portable HTML file has no adjacent site or calculator.
+export const homeLink = globalThis.location?.protocol === 'file:' ? '' : 'href="../" aria-label="Canary home"'
+
 export const canaryMark = `
   <svg class="canary-mark" viewBox="0 0 42 42" aria-hidden="true" fill="currentColor">
     <path d="M4 36l3-8C11 18 18 19 21 11a8 8 0 0 1 15 1l5 2-6 2c-1 10-9 16-21 14l-7 7 1-5z"/>
@@ -27,6 +30,6 @@ export const songbirdArt = `
 export const firstSteps = `
   <ol class="first-steps">
     <li><strong>Start a group</strong>Invite people you know. Share the invitation privately.</li>
-    <li><strong>Compare words on a call</strong>Ask the caller for the current phrase. Check it against the one on your screen.</li>
+    <li><strong>Compare words on a call</strong>Ask the caller for the current phrase. Choose their name in Canary and check the words they say.</li>
     <li><strong>If in doubt, call back</strong>A match alone can’t prove who’s speaking. Call them on a number you already trust.</li>
   </ol>`

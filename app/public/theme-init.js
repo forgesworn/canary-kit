@@ -1,8 +1,19 @@
-// theme-init.js — Restore theme before first paint to avoid flash.
-// Loaded as a blocking script in index.html, before the main app bundle.
-try {
-  var s = localStorage.getItem('canary:settings')
-  if (s && JSON.parse(s).theme === 'light') {
-    document.documentElement.setAttribute('data-theme', 'light')
+// Run before first paint. The public page never reads account or app state.
+if (document.currentScript.hasAttribute('data-landing')) {
+  function openLinkedApp() {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone
+    const invite = /^#(?:(?:inv|j|ack|remote)\/|call$)/.test(location.hash)
+    if (invite || installed || location.pathname.endsWith('/app')) {
+      location.replace('./app/index.html' + location.hash)
+    }
   }
-} catch (e) { /* ignore — defaults to dark */ }
+  openLinkedApp()
+  addEventListener('hashchange', openLinkedApp)
+} else {
+  try {
+    const settings = localStorage.getItem('canary:settings')
+    if (settings && JSON.parse(settings).theme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light')
+    }
+  } catch { /* Default to dark when storage is unavailable. */ }
+}

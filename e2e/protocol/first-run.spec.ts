@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test.describe('First visit', () => {
   test('explains the call check without requiring an identity or losing an invitation', async ({ page }) => {
     const invite = '#j/0123456789abcdef0123456789abcdef'
-    await page.goto('/' + invite)
+    await page.goto('/app/' + invite)
     await expect(page.locator('#login-signet')).toHaveText('Join with Signet')
     const help = page.getByRole('button', { name: 'How it works' })
     await help.click({ timeout: 3000 })
@@ -15,12 +15,12 @@ test.describe('First visit', () => {
     await expect(help).toBeFocused()
     expect(new URL(page.url()).hash).toBe(invite)
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('canary:identity') ?? 'null'))).toBeNull()
-    await expect(page.getByRole('link', { name: 'Spoken Token' })).toHaveAttribute('href', './spoken-token/index.html')
+    await expect(page.getByRole('link', { name: 'Spoken Token' })).toHaveAttribute('href', '../spoken-token/index.html')
   })
 
   test('keeps both routes, the name notice, recovery and relay controls usable at 320px', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 })
-    await page.goto('/')
+    await page.goto('/app/')
     const name = page.getByRole('textbox', { name: 'Display name' })
     await expect(name).toHaveAccessibleDescription(/public on Nostr/i, { timeout: 3000 })
     await expect(page.locator('#login-signet')).toBeInViewport()
@@ -43,7 +43,7 @@ test.describe('First visit', () => {
 test('a new group is reachable on a small phone without sideways scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.routeWebSocket(/^wss?:\/\//, socket => socket.close())
-  await page.goto('/')
+  await page.goto('/app/')
   await page.getByLabel('Display name', { exact: true }).fill('Test')
   await page.locator('#offline-form button').click()
   const backup = page.locator('#recovery-phrase-modal')
