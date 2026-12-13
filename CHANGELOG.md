@@ -1,3 +1,11 @@
+## 2.14.2 (2026-12-13)
+
+### Bug Fixes
+
+- require threshold metadata when restoring word shares
+
+
+
 ## 2.14.1 (2026-12-13)
 
 ### Bug Fixes
