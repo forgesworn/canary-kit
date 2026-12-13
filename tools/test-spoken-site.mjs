@@ -24,7 +24,11 @@ try {
       const errors = []
       page.on('pageerror',error => errors.push(error.message))
       page.on('request',req => {
-        if (new URL(req.url()).origin !== origin || req.method() !== 'GET') errors.push('Unexpected request')
+        const url = new URL(req.url())
+        if (url.origin !== origin || req.method() !== 'GET') {
+          // Log the type and public endpoint only. Never print query strings or bodies.
+          errors.push(`Unexpected ${req.method()} ${req.resourceType()} ${url.origin}/${url.pathname.split('/')[1]}`)
+        }
       })
       const path = '/spoken-token/index.html'
       const response = await page.goto(origin + path)
@@ -59,6 +63,9 @@ try {
       // Some hosts serve the main app shell for a directory URL. Follow
       // its recovery path and make sure a calculator fragment survives.
       if (outDir) {
+        // The unversioned script was once cached as the host's HTML fallback.
+        await page.route(origin + '/spoken-token/theme-init.js', route =>
+          route.fulfill({contentType:'text/html', body:'<!doctype html>'}))
         await page.route(origin + '/spoken-token/', async route => {
           const response = await page.request.get(origin + '/index.html')
           await route.fulfill({response})
