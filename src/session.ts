@@ -1,4 +1,5 @@
-import { hmacSha256, hexToBytes, concatBytes, timingSafeStringEqual } from './crypto.js'
+import { verifyDirectionalPair } from 'spoken-token'
+import { bytesToHex, hmacSha256, hexToBytes, concatBytes, timingSafeStringEqual } from './crypto.js'
 import { encodeToken } from './encoding.js'
 import {
   MAX_TOLERANCE,
@@ -57,13 +58,13 @@ export function deriveSeed(
 }
 
 /** Named session preset identifier. */
-export type SessionPresetName = 'call' | 'handoff'
+export type SessionPresetName = 'call' | 'call-v2' | 'handoff'
 
 /** A session preset — pre-configured settings for a specific use case. */
 export interface SessionPreset {
   /** Words per token. */
   wordCount: number
-  /** Rotation interval in seconds (0 = fixed counter, single-use). */
+  /** Rotation interval in seconds (0 = fixed counter). */
   rotationSeconds: number
   /** Counter tolerance window. */
   tolerance: number
@@ -79,7 +80,8 @@ export interface SessionPreset {
  * | Preset    | Words | Rotation   | Tolerance | Use case                     |
  * |-----------|-------|------------|-----------|------------------------------|
  * | `call`    | 1     | 30 seconds | 1         | Phone verification           |
- * | `handoff` | 1     | single-use | 0         | Physical handoff (rideshare) |
+ * | `call-v2` | 2     | 30 seconds | 1         | Two-word call check          |
+ * | `handoff` | 1     | fixed      | 0         | Physical handoff (rideshare) |
  */
 export const SESSION_PRESETS: Readonly<Record<SessionPresetName, Readonly<SessionPreset>>> = Object.freeze({
   call: Object.freeze({
@@ -87,10 +89,14 @@ export const SESSION_PRESETS: Readonly<Record<SessionPresetName, Readonly<Sessio
     rotationSeconds: 30,
     tolerance: 1,
     directional: true,
-    description:
-      'Phone verification for insurance, banking, and call centres. ' +
-      'Single word with 30-second rotation. Deepfake-proof — cloning a voice ' +
-      'does not help derive the current word.',
+    description: 'Legacy one-word call check. A match alone cannot rule out live relay.',
+  }),
+  'call-v2': Object.freeze({
+    wordCount: 2,
+    rotationSeconds: 30,
+    tolerance: 1,
+    directional: true,
+    description: 'Two-word call check. Rejects ambiguous matches. Allow up to 90 seconds of replay.',
   }),
   handoff: Object.freeze({
     wordCount: 1,
@@ -99,7 +105,7 @@ export const SESSION_PRESETS: Readonly<Record<SessionPresetName, Readonly<Sessio
     directional: true,
     description:
       'Physical handoff verification for rideshare, delivery, and task completion. ' +
-      'Single-use token per event. No time dependency — counter is the task/event ID.',
+      'Use verifyOnce with durable atomic storage and a unique counter per event.',
   }),
 })
 
@@ -128,7 +134,9 @@ export interface SessionConfig {
    * always provide this field.
    */
   theirIdentity?: string
-  /** Session preset (overrides rotationSeconds, tolerance, encoding). */
+  /** Local label used by myDuressToken. Must match the peer’s theirIdentity. */
+  myIdentity?: string
+  /** Supplies defaults. Explicit rotationSeconds, tolerance and encoding take precedence. */
   preset?: SessionPresetName
   /** Fixed counter for single-use / handoff mode (ignores time-based rotation). */
   counter?: number
@@ -140,10 +148,14 @@ export interface Session {
   counter(nowSec?: number): number
   /** Get the token I speak to prove my identity. */
   myToken(nowSec?: number): string
+  /** Local duress phrase. Requires myIdentity and peer configuration. */
+  myDuressToken(nowSec?: number): string
   /** Get the token I expect to hear from the other party. */
   theirToken(nowSec?: number): string
   /** Verify a word spoken to me against the other party's context. */
   verify(spoken: string, nowSec?: number): TokenVerifyResult
+  /** Fixed counter, zero tolerance. Consume must atomically insert the opaque key once. */
+  verifyOnce(spoken: string, consume: (key: string) => boolean | Promise<boolean>): Promise<TokenVerifyResult>
   /** Get both tokens at once, keyed by role name. */
   pair(nowSec?: number): DirectionalPair
 }
@@ -172,19 +184,29 @@ export interface Session {
  * ```
  */
 export function createSession(config: SessionConfig): Session {
+  if (config.preset !== undefined &&
+    (typeof config.preset !== 'string' || !Object.hasOwn(SESSION_PRESETS, config.preset))) {
+    throw new Error('Unknown session preset')
+  }
+  const modern = config.preset === 'call-v2'
   const preset = config.preset ? SESSION_PRESETS[config.preset] : undefined
   const rotationSeconds = config.rotationSeconds ?? preset?.rotationSeconds ?? 30
   const tolerance = config.tolerance ?? preset?.tolerance ?? 0
   const wordCount = preset?.wordCount ?? 1
   const encoding: TokenEncoding = config.encoding ?? { format: 'words', count: wordCount }
 
-  if (!config.namespace) {
+  for (const label of [config.myIdentity, config.theirIdentity]) {
+    if (label !== undefined && (typeof label !== 'string' || !label.trim() || label.includes('\0'))) {
+      throw new Error('Identity must be a non-empty string without null bytes')
+    }
+  }
+  if (!config.namespace?.trim()) {
     throw new Error('namespace must be a non-empty string')
   }
   if (config.namespace.includes('\0')) {
     throw new Error('namespace must not contain null bytes')
   }
-  if (!config.roles[0] || !config.roles[1]) {
+  if (!config.roles[0]?.trim() || !config.roles[1]?.trim()) {
     throw new Error('Both roles must be non-empty strings')
   }
   if (config.roles[0].includes('\0') || config.roles[1].includes('\0')) {
@@ -219,9 +241,31 @@ export function createSession(config: SessionConfig): Session {
 
   const secret = typeof config.secret === 'string' ? hexToBytes(config.secret) : config.secret
   const theirRole = config.roles[0] === config.myRole ? config.roles[1] : config.roles[0]
-  // Duress context uses a colon-separated format (no null bytes) to avoid
-  // the null-byte restriction in spoken-token v2's public API.
-  const theirDuressContext = `pair:${config.namespace}:${theirRole}`
+  if (secret.length < 16) throw new RangeError('Secret must be at least 16 bytes')
+  // Snapshot the event and role labels so that later mutation cannot change
+  // which event a successful asynchronous verification consumes.
+  config = { ...config, roles: [config.roles[0], config.roles[1]] }
+
+  function duress(role: string, identity: string, counter: number): string {
+    // Centre collision avoidance on the candidate, exactly as the speaker does.
+    const forbidden = new Set<string>()
+    const hi = Math.min(0xFFFFFFFF, counter + 2 * tolerance)
+    for (let t = Math.max(0, counter - 2 * tolerance); t <= hi; t++) {
+      const pair = deriveDirectionalPair(secret, config.namespace, config.roles, t, encoding)
+      forbidden.add(pair[role])
+      if (modern) forbidden.add(pair[role === theirRole ? config.myRole : theirRole])
+    }
+    const context = modern
+      ? `pair-v2\0${config.namespace}\0${role}\0duress`
+      : `pair:${config.namespace}:${role}:duress`
+    const data = concatBytes(encoder.encode(context + '\0' + identity), counterBe32(counter))
+    for (let suffix = 0; suffix <= 255; suffix++) {
+      const input = suffix === 0 ? data : concatBytes(data, new Uint8Array([suffix]))
+      const token = encodeToken(hmacSha256(secret, input), encoding)
+      if (!forbidden.has(token)) return token
+    }
+    throw new Error('Cannot derive an unambiguous duress token')
+  }
 
   const isFixedCounter = rotationSeconds === 0
 
@@ -233,14 +277,23 @@ export function createSession(config: SessionConfig): Session {
       return config.counter
     }
     const t = nowSec ?? Math.floor(Date.now() / 1000)
-    return Math.floor(t / rotationSeconds)
+    const counter = Math.floor(t / rotationSeconds)
+    if (!Number.isInteger(counter) || counter < 0 || counter > 0xFFFFFFFF) {
+      throw new RangeError('Time must produce a uint32 counter')
+    }
+    return counter
   }
 
-  return {
+  const session: Session = {
     counter: getCounter,
 
     myToken(nowSec?: number): string {
       return deriveDirectionalPair(secret, config.namespace, config.roles, getCounter(nowSec), encoding)[config.myRole]
+    },
+
+    myDuressToken(nowSec?: number): string {
+      if (!config.myIdentity) throw new Error('Set myIdentity to derive a duress token')
+      return duress(config.myRole, config.myIdentity, getCounter(nowSec))
     },
 
     theirToken(nowSec?: number): string {
@@ -253,62 +306,43 @@ export function createSession(config: SessionConfig): Session {
       const lo = Math.max(0, c - tolerance)
       const hi = Math.min(0xFFFFFFFF, c + tolerance)
 
-      // 1. Check normal directional pair tokens across tolerance window
       let normalMatch = false
-      for (let t = lo; t <= hi; t++) {
-        const pair = deriveDirectionalPair(secret, config.namespace, config.roles, t, encoding)
-        if (timingSafeStringEqual(normalised, pair[theirRole])) {
-          normalMatch = true
-        }
-      }
-
-      // 2. Check duress tokens (only when theirIdentity is provided)
-      const duressMatches: string[] = []
-      if (config.theirIdentity) {
-        // Build forbidden set from directional pair tokens for collision avoidance
-        const forbidden = new Set<string>()
-        const duressWindow = 2 * tolerance
-        const dlo = Math.max(0, c - duressWindow)
-        const dhi = Math.min(0xFFFFFFFF, c + duressWindow)
-        for (let t = dlo; t <= dhi; t++) {
-          const pair = deriveDirectionalPair(secret, config.namespace, config.roles, t, encoding)
-          forbidden.add(pair[theirRole])
-        }
-
-        // Check if spoken word matches duress token at any counter in window
+      if (modern) {
+        normalMatch = verifyDirectionalPair(secret, config.namespace, config.roles, c, spoken,
+          { expectedRole: theirRole, encoding, tolerance }).status === 'valid'
+      } else {
         for (let t = lo; t <= hi; t++) {
-          const duressData = concatBytes(
-            encoder.encode(theirDuressContext + ':duress'),
-            new Uint8Array([0x00]),
-            encoder.encode(config.theirIdentity),
-            counterBe32(t),
-          )
-
-          let bytes = hmacSha256(secret, duressData)
-          let token = encodeToken(bytes, encoding)
-
-          // Collision avoidance: match deriveDuressToken's suffix retry
-          let suffix = 1
-          while (forbidden.has(token) && suffix <= 255) {
-            bytes = hmacSha256(secret, concatBytes(duressData, new Uint8Array([suffix])))
-            token = encodeToken(bytes, encoding)
-            suffix++
-          }
-
-          if (timingSafeStringEqual(normalised, token)) {
-            duressMatches.push(config.theirIdentity)
-          }
+          const pair = deriveDirectionalPair(secret, config.namespace, config.roles, t, encoding)
+          if (timingSafeStringEqual(normalised, pair[theirRole])) normalMatch = true
         }
       }
 
-      // Priority: duress wins over normal (safety-first)
-      if (duressMatches.length > 0) return { status: 'duress', identities: duressMatches }
-      if (normalMatch) return { status: 'valid' }
-      return { status: 'invalid' }
+      if (config.theirIdentity) {
+        let signal = false
+        for (let t = lo; t <= hi; t++) {
+          const token = duress(theirRole, config.theirIdentity, t)
+          if (timingSafeStringEqual(normalised, token)) signal = true
+        }
+        if (signal) return { status: 'duress', identities: [config.theirIdentity] }
+      }
+      return { status: normalMatch ? 'valid' : 'invalid' }
+    },
+
+    async verifyOnce(spoken, consume) {
+      if (!isFixedCounter || tolerance !== 0) {
+        throw new Error('verifyOnce requires a fixed counter and zero tolerance')
+      }
+      const result = session.verify(spoken)
+      if (result.status === 'invalid') return result
+      // Both normal and duress outcomes spend the same event in this direction.
+      const scope = encoder.encode(`canary:consume:v1\0${config.namespace}\0${theirRole}\0`)
+      const key = bytesToHex(hmacSha256(secret, concatBytes(scope, counterBe32(getCounter()))))
+      return await consume(key) === true ? result : { status: 'invalid' }
     },
 
     pair(nowSec?: number): DirectionalPair {
       return deriveDirectionalPair(secret, config.namespace, config.roles, getCounter(nowSec), encoding)
     },
   }
+  return session
 }

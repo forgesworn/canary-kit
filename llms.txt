@@ -1,6 +1,6 @@
 # canary-kit
 
-> Spoken secrets. Silent alerts. Dead man's switch. canary-kit is a minimal-dependency TypeScript library for deepfake-proof identity verification: spoken-word tokens derived from shared secrets, with built-in duress signalling, liveness heartbeats, and encrypted location beacons. Open protocol.
+> Spoken secrets. Silent alerts. Dead man's switch. canary-kit is a minimal-dependency TypeScript library for spoken verification: spoken-word tokens derived from shared secrets, with built-in duress signalling, liveness heartbeats, and encrypted location beacons. Open protocol.
 
 Needs: Node.js 24+ or a browser. Word derivation needs no network or account; Nostr relays and keys only for the optional nostr, beacon and sync modules. No money.
 
@@ -52,7 +52,7 @@ Counter:
 - DEFAULT_ROTATION_INTERVAL: 604800 (7 days)
 
 Presets:
-- PRESETS: { family, field-ops, enterprise, event } (wordCount, rotationInterval, description). Group presets for createGroup only; session presets (`call`, `handoff`) are separate and only valid for createSession.
+- PRESETS: { family, field-ops, enterprise, event } (wordCount, rotationInterval, description). Group presets for createGroup only; session presets (`call`, `call-v2`, `handoff`) are separate and only valid for createSession.
 - PresetName: 'family' | 'field-ops' | 'enterprise' | 'event'
 
 Types:
@@ -97,10 +97,14 @@ Role-aware, time-managed two-party verification sessions. Ideal for phone calls 
 - createSession(config) → Session
 - generateSeed() → Uint8Array
 - deriveSeed(masterKey, ...components) → Uint8Array
-- SESSION_PRESETS: { call, handoff } (wordCount, rotationSeconds, tolerance, directional)
-- SessionPresetName: 'call' | 'handoff'
+- SESSION_PRESETS: { call, call-v2, handoff } (wordCount, rotationSeconds, tolerance, directional)
+- SessionPresetName: 'call' | 'call-v2' | 'handoff'
+
+Unknown presets throw. call-v2 uses two words with a 30-second period and ±1 tolerance (up to 90 seconds of replay). verify is stateless. Rate limit attempts.
 
 Session methods:
+- myDuressToken(nowSec?) requires myIdentity matching the peer’s theirIdentity. No automatic alert.
+- verifyOnce(spoken, consume) requires a fixed counter, zero tolerance and a durable atomic insert callback. Returns a promise.
 - session.counter(nowSec?) → number
 - session.myToken(nowSec?) → string
 - session.theirToken(nowSec?) → string

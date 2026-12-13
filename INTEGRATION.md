@@ -4,10 +4,10 @@ How to integrate CANARY spoken-word verification into your systems.
 
 ## Overview
 
-CANARY provides bidirectional, deepfake-proof identity verification using shared
+CANARY provides bidirectional, spoken verification using shared
 secrets and spoken words. Both parties on a call independently derive the same
 pair of words from a shared seed — one word per role. Cloning a voice does not
-help derive the correct word. Only knowledge of the shared secret does.
+help derive the correct word. A phrase can be relayed or replayed. A match alone cannot authorise an account change or a payment.
 
 This guide covers seed establishment patterns and call centre integration for
 insurance, banking, and enterprise use cases.
@@ -741,7 +741,7 @@ a `d` tag of `canary:vault`.
 
 When deploying CANARY across multiple nodes (multi-region call centres, redundant
 backend services, or clustered enterprise systems), verification state must be
-synchronised without compromising the protocol's deepfake-proof guarantees.
+synchronised without compromising the protocol's shared-secret checks.
 
 ### Architecture overview
 
@@ -944,7 +944,7 @@ if (!applied) {
 }
 ```
 
-### Deepfake-proof guarantees in distributed deployments
+### Shared-secret checks in distributed deployments
 
 The distributed architecture preserves all CANARY security properties:
 
