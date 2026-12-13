@@ -19,7 +19,7 @@ transport. The human decision and response plan belong to the application.
   courier. Bind the seed to a fresh task. Give pickup and completion distinct,
   never reused stage counters. Store each role's successful check once.
   Never treat a spoken match alone as release of funds or goods.
-- On the interactive demo site open `/spoken-token/`. Model the actual
+- On the interactive demo site open `/spoken-token/index.html`. Model the actual
   word count, number of identities, group fallback and clock tolerance.
   The calculator uses a public example key. No caller credentials are needed.
 - For a different implementation use the [shared vectors](https://github.com/forgesworn/spoken-token/tree/main/conformance)

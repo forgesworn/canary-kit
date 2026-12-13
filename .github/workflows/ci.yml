@@ -86,3 +86,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run live Canary and Signet smoke
         run: npm run test:e2e:live-smoke
+      - name: Check live Spoken Token examples, calculator and directory routing
+        env:
+          SPOKEN_CHROMIUM_ONLY: '1'
+        run: SPOKEN_SITE_URL="$(node -p 'require("./package.json").homepage')" node tools/test-spoken-site.mjs
