@@ -161,7 +161,18 @@ function refreshDerivationPanel(container: HTMLElement): void {
 // ── Styles ────────────────────────────────────────────────────
 
 const STYLES = `
-  .id-hub { max-width: 600px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  .id-hub { max-width: 90rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 3rem) 3rem; }
+  .id-hub__columns { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .id-hub__columns > * { min-width: 0; }
+  .id-hub__columns .btn { min-height: 42px; }
+  .id-hub__columns .id-create { flex-wrap: wrap; }
+  .id-hub__columns #id-new-name { flex: 1 1 10rem; min-width: 0; }
+  .id-extra { border-top: 1px solid var(--border); margin-top: .75rem; }
+  .id-extra summary { padding: .75rem 0; font-size: .95rem; cursor: pointer; color: var(--text-primary); }
+  @media (max-width: 960px) {
+    .id-hub { max-width: 44rem; }
+    .id-hub__columns { grid-template-columns: minmax(0, 1fr); }
+  }
 
   .id-hub__heading {
     font-family: var(--font-display);
@@ -835,9 +846,11 @@ const STYLES = `
     }
 
     .id-create {
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
+    #id-new-name { grid-column: 1/-1; }
     .id-create .input {
       width: 100%;
     }
@@ -1063,7 +1076,7 @@ function renderMasterCard(): string {
           <span>\u00B7</span>
           <span>${totalGroupCount} group${totalGroupCount === 1 ? '' : 's'}</span>
           <span>\u00B7</span>
-          <span>${hasMnemonic ? 'Backed up' : 'No backup'}</span>
+          <span>${hasMnemonic ? 'Recovery phrase available' : 'No recovery phrase stored'}</span>
         </div>
         <div class="id-master__actions">
           ${hasMnemonic ? '<button class="btn btn--sm" id="id-backup-btn">Backup</button>' : ''}
@@ -1082,9 +1095,15 @@ function renderMasterCard(): string {
       `}
       <div class="id-derive__hint"><strong>${escapeHtml(capability.label)}.</strong> ${escapeHtml(capability.detail)}</div>
       <div class="id-derive__hint">One root can create many unlinkable personas and exportable nsec accounts. Use proofs only when you want to prove continuity between identities.</div>
-      ${renderChoiceGuide(hasMnemonic)}
       ${renderGroupSummary()}
-      ${derivationHtml}
+      <details class="id-extra" id="id-recovery-guide">
+        <summary>Compare recovery options</summary>
+        ${renderChoiceGuide(hasMnemonic)}
+      </details>
+      <details class="id-extra" id="id-dev-example">
+        <summary>Developer derivation example</summary>
+        ${derivationHtml}
+      </details>
     </div>
   `
 }
@@ -1302,8 +1321,8 @@ function renderDetailPanel(): string {
 function renderNewPersonaForm(): string {
   return `
     <div class="id-create">
-      <input class="input" type="text" id="id-new-name" placeholder="persona or account name" maxlength="32" autocomplete="off" style="flex: 1; min-width: 0;" />
-      <select class="input" id="id-new-type" style="max-width: 10rem;">
+      <input class="input" type="text" id="id-new-name" placeholder="persona or account name" aria-label="Persona or account name" maxlength="32" autocomplete="off" />
+      <select class="input" id="id-new-type" aria-label="Identity type" style="max-width: 12rem;">
         <option value="persona">Persona</option>
         <option value="account">Anonymous account</option>
       </select>
@@ -1360,6 +1379,7 @@ export function renderIdentities(container: HTMLElement): void {
   _wireAbort = new AbortController()
   const { signal } = _wireAbort
 
+  const openSections = Array.from(container.querySelectorAll('.id-extra[open]'), el => el.id)
   container.textContent = ''
 
   // Inject scoped styles once
@@ -1384,13 +1404,19 @@ export function renderIdentities(container: HTMLElement): void {
   wrapper.innerHTML = [
     '<h1 class="id-hub__heading">Identities</h1>',
     '<div class="id-hub__sub">Derived from your master key</div>',
-    renderMasterCard(),
+    '<div class="id-hub__columns"><div>',
     renderIdentityTree(_selectedPersonaId),
-    renderDetailPanel(),
     renderNewPersonaForm(),
+    renderDetailPanel(),
     renderArchivedSection(),
+    '</div>',
+    renderMasterCard(),
+    '</div>',
   ].join('')
   container.appendChild(wrapper)
+  for (const section of wrapper.querySelectorAll<HTMLDetailsElement>('.id-extra')) {
+    section.open = openSections.includes(section.id)
+  }
 
   // ── Wire identity tree ──────────────────────────────────────
   wireIdentityTree(container)

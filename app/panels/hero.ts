@@ -206,31 +206,36 @@ export function renderHero(container: HTMLElement): void {
   )
 
   container.innerHTML = `
-    <section class="hero" aria-labelledby="group-title">
-      <div class="hero__group">
-        <div>
-          <h1 id="group-title">${escapeHtml(group.name)}</h1>
-          <span>${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}</span>
-        </div>
-        ${songbirdArt}
+    <header class="hero__group">
+      ${songbirdArt}
+      <div class="hero__identity">
+        <h1 id="group-title">${escapeHtml(group.name)}</h1>
+        <span>${group.members.length} ${group.members.length === 1 ? 'member' : 'members'} · ${groupMode(group) === 'online' ? 'Relay sync on' : 'Offline group'}</span>
       </div>
+      <div class="hero__actions">
+        ${group.members.length >= 2 ? '<button class="btn btn--outline" id="hero-call-btn" type="button">Verify call</button>' : ''}
+        <button class="btn" id="hero-invite-btn" type="button">Invite someone</button>
+        <button class="btn" id="hero-settings-btn" type="button" aria-label="Open group settings" title="Group settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h10m6 0h2"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="hero panel" aria-labelledby="phrase-title">
       <div class="hero__word-container">
-        <span class="hero__label">Your call phrase</span>
+        <h2 class="panel__title" id="phrase-title">Your call phrase</h2>
         <div class="hero__word hero__word--masked" id="hero-word">${masked}</div>
         <button class="hero__reveal-btn btn btn--primary" id="hero-reveal-btn" type="button"
           aria-label="Hold to reveal verification word">Hold to reveal</button>
         <p class="hero__hint">Hold the left side for your usual phrase or the right for your alternate.</p>
+      </div>
+      <div class="hero__timing">
         <div class="hero__countdown">
           <div class="hero__progress">
             <div class="hero__progress-bar" id="hero-progress-bar" style="width: ${progressPct}%"></div>
           </div>
           <span class="hero__countdown-label" id="hero-countdown-label">${formatRotationLabel(secsLeft, group.rotationInterval)}</span>
         </div>
-      </div>
-      <div class="hero__actions">
-        ${group.members.length >= 2 ? `<button class="btn btn--outline" id="hero-call-btn" type="button" title="Start a phone call verification">Verify call</button>` : ''}
-        <button class="btn btn--outline" id="hero-invite-btn" type="button" title="Share group access with someone new">Invite someone</button>
-        <button class="btn btn--ghost" id="burn-btn" type="button" title="Rotate to a new word now. All group members will get a new word too.">I used this word</button>
+        <button class="btn" id="burn-btn" type="button" title="Rotate to a new word now for everyone in this group">I used this word</button>
       </div>
     </section>
   `
@@ -294,6 +299,13 @@ export function renderHero(container: HTMLElement): void {
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to rotate word', 'error')
     }
+  })
+
+  container.querySelector('#hero-settings-btn')?.addEventListener('click', () => {
+    const toggle = document.getElementById('settings-toggle')
+    if (document.getElementById('settings-body')?.hidden) toggle?.click()
+    toggle?.focus({ preventScroll: true })
+    toggle?.scrollIntoView({ block: 'start' })
   })
 
   const inviteBtn = container.querySelector<HTMLButtonElement>('#hero-invite-btn')

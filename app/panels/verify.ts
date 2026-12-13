@@ -3,7 +3,7 @@
 import { getCounter, deriveDuressKey, buildDuressAlert, encryptDuressAlert } from 'canary-kit'
 import { deriveToken, deriveDuressToken, verifyToken } from 'canary-kit/token'
 import { getWord, WORDLIST_SIZE } from 'canary-kit/wordlist'
-import { getState } from '../state.js'
+import { getState, update } from '../state.js'
 import { broadcastAction } from '../sync.js'
 import { showDuressAlert } from '../components/duress-alert.js'
 import { toTokenEncoding, GROUP_CONTEXT, formatForDisplay } from '../utils/encoding.js'
@@ -106,11 +106,13 @@ export function renderVerify(container: HTMLElement): void {
 
   if (others.length === 0) {
     container.innerHTML = `
-      <section class="panel verify-panel">
-        <h2 class="panel__title">Verify Someone</h2>
-        <p class="settings-hint">No other members to verify yet. Invite someone first.</p>
+      <section class="panel verify-panel verify-panel--empty">
+        <h2 class="panel__title">Check a caller</h2>
+        <p>Invite someone you trust to this group. Once they join, choose their name here to check the words they say.</p>
+        <button type="button" class="btn" id="practice-call">Try the call demo <span aria-hidden="true">→</span></button>
       </section>
     `
+    container.querySelector('#practice-call')?.addEventListener('click', () => update({ view: 'call-demo' }))
     return
   }
 
@@ -121,8 +123,8 @@ export function renderVerify(container: HTMLElement): void {
 
   container.innerHTML = `
     <section class="panel verify-panel">
-      <h2 class="panel__title">Verify Someone</h2>
-      <p class="settings-hint">Who are you verifying?</p>
+      <h2 class="panel__title">Check a caller</h2>
+      <p class="settings-hint">Choose the caller, then the words you hear.</p>
 
       <div class="verify-member-list" id="verify-member-list">
         ${memberButtons}
@@ -133,8 +135,8 @@ export function renderVerify(container: HTMLElement): void {
         <div class="verify-choices" id="verify-choices"></div>
       </div>
 
-      <details class="verify-fallback" style="margin-top: 0.75rem;">
-        <summary class="settings-hint" style="cursor: pointer;">Type manually</summary>
+      <details class="verify-fallback">
+        <summary class="settings-hint">Type manually</summary>
         <div class="verify-form" style="margin-top: 0.5rem;">
           <input class="input" id="verify-input" type="text" placeholder="${group.encodingFormat === 'pin' ? 'Enter PIN' : 'Enter word'}" autocomplete="off" spellcheck="false" />
           <button class="btn btn--primary" id="verify-btn" type="button">Verify</button>
@@ -142,9 +144,11 @@ export function renderVerify(container: HTMLElement): void {
       </details>
 
       <div id="verify-result" class="verify-result" hidden></div>
-      <div style="display: flex; gap: 0.5rem; margin-top: 0.75rem;">
-        <button class="btn btn--ghost" id="verify-back" type="button" hidden>Verify another</button>
-      </div>
+      <button class="btn btn--ghost" id="verify-back" type="button" hidden>Verify another</button>
+      <p class="verify-advice">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a18 18 0 0 1-7-7l2-2-2-5Z"/></svg>
+        If you’re unsure, hang up and call back on a number you trust.
+      </p>
     </section>
   `
 

@@ -41,7 +41,7 @@
 }
 
 .start-bar {
-  width: min(100%, 76rem);
+  width: min(100%, 98rem);
   justify-content: space-between;
   padding: 1.5rem 0;
   font-size: .9375rem;
@@ -86,16 +86,20 @@
 .start-main {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(23rem, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(23rem, 37vw, 36rem);
   align-items: center;
-  gap: clamp(2rem, 7vw, 7rem);
-  width: min(100%, 70rem);
-  padding: 2.5rem 0 4rem;
+  gap: clamp(2rem, 6vw, 7rem);
+  width: min(100%, 94rem);
+  padding: clamp(1rem, 3vh, 3rem) 0;
+  min-width: 0;
 }
 
-.start-intro { text-align: center; }
+.start-intro { text-align: center; min-width: 0; }
+.start-intro .songbird { width: min(100%, 68svh, 46rem); }
+.start .login-panel { width: 100%; }
+.start-intro p { text-wrap: pretty; }
 .start-intro .lock-screen__hint, .welcome__title {
-  font: 700 clamp(2.75rem, 4.65vw, 4.25rem)/1.16 var(--font-display);
+  font: 700 clamp(2.75rem, 4.65vw, 5.25rem)/1.16 var(--font-display);
   color: var(--paper);
   letter-spacing: -.045em;
   text-wrap: balance;
@@ -103,7 +107,7 @@
 .start-intro em { color: var(--accent); margin-inline-start: .055em; }
 .start-intro p {
   margin: 1.25rem auto 0;
-  font-size: clamp(1rem, 1.35vw, 1.17rem);
+  font-size: clamp(1rem, 1.35vw, 1.3rem);
   line-height: 1.62;
   color: var(--copy);
   max-width: 26em;
@@ -261,9 +265,49 @@
   color: var(--accent);
 }
 .first-steps strong { display: block; margin-bottom: .2rem; color: var(--paper); font-size: 1.05rem; }
-.welcome { max-width: 30rem; margin: auto; text-align: center; padding: 1rem 0; }
-.welcome .songbird { width: min(16rem, 66%); margin-bottom: 1rem; }
-.welcome__title { font-size: 2.25rem; }
+#welcome-container { margin-block: auto; }
+.welcome {
+  display: grid;
+  gap: 1.5rem clamp(2rem, 4vw, 5rem);
+  align-items: center;
+  grid-template-columns: repeat(2,minmax(0, 1fr));
+  max-width: 86rem;
+  margin-inline: auto;
+  text-align: center;
+  padding-block: 1.5rem;
+}
+.welcome__intro { align-self: end; }
+.welcome .songbird { width: min(28rem, 100%, 52svh); margin-bottom: 1rem; }
+.welcome__title { font-size: clamp(2.15rem, 3.25vw, 3.6rem); }
+.welcome__actions { align-self: start; gap: .65rem; }
+.welcome .first-steps {
+  grid-area: 1/2/3/3;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 1.35rem;
+  padding: clamp(1.25rem, 2.4vw, 2.6rem);
+  margin: 0;
+}
+.welcome .first-steps li:first-child { margin: 0; }
+.welcome .first-steps li + li { padding-top: 1.2rem; border-top: 1px solid var(--rule); }
+.welcome .first-steps strong { font: 700 clamp(1.2rem, 1.35vw, 1.5rem)/1.35 var(--font-display); margin-bottom: .45rem; }
+@media (min-width: 841px) and (max-height: 820px) {
+  .start-bar { padding-block: .65rem; }
+  .start-main { padding-block: .75rem; }
+  .start-intro .songbird { width: min(100%, 60svh); margin-bottom: .75rem; }
+  .start-intro .lock-screen__hint { font-size: clamp(2.6rem, min(4.6vw,8svh), 4rem); }
+  .start-intro p { margin-top: 1rem; }
+  .login-panel { padding: 1.6rem 1.85rem .6rem; }
+  .start-divider { margin-block: 1.2rem; }
+  #offline-form { margin-bottom: 1.1rem; }
+  .login-details__summary { min-height: 3.1rem; }
+}
+@media (max-width: 960px) {
+  .welcome { max-width: 34rem; grid-template-columns: 1fr; gap: 1.2rem; padding-block: .6rem; }
+  .welcome .first-steps { grid-area: auto; }
+  .welcome .songbird { width: min(18rem, 56%, 31svh); }
+  .welcome__actions .btn { flex: 1 0 auto; padding-inline: .75rem; }
+}
 
 @media (max-width: 840px) {
   .start-main { grid-template-columns: minmax(0, 1fr); width: min(100%, 30rem); padding: .75rem 0 2rem; gap: 1.75rem; align-content: center; }
@@ -273,7 +317,7 @@
   .start-bar, .start .start-hint { font-size: .875rem; }
   .start-intro .lock-screen__hint { font-size: clamp(2rem, 9vw, 2.75rem); }
   .start-intro p { margin-top: .65rem; font-size: .96rem; line-height: 1.45; }
-  .songbird { width: min(19rem, 72%); margin-bottom: .7rem; }
+  .start-intro .songbird { width: min(19rem, 72%, 34svh); margin-bottom: .7rem; }
   .login-panel { padding: 1.45rem 1.35rem .5rem; border-radius: 1.25rem; }
   .login-panel h2 { font-size: 1.75rem; margin-bottom: .5rem; }
   #login-signet { margin-top: 1rem; }
@@ -282,6 +326,14 @@
   .login-details__summary { min-height: 3.25rem; }
   .login-relay-item { grid-template-columns: auto minmax(0,1fr) auto; }
   .login-relay-mode { grid-row: 2; grid-column: 1/-1; }
+}
+@media (max-width: 840px) and (max-height: 940px) {
+  .start-main { gap: 1.1rem; padding-block: .35rem 1.2rem; }
+  .start-intro { display: grid; grid-template-columns: 1fr auto; align-items: center; text-align: left; }
+  .start-intro .lock-screen__hint { font-size: clamp(1.9rem, 7.8vw, 2.75rem); text-align: left; }
+  .start-intro .songbird { grid-column: 2; grid-row: 1; width: clamp(6rem, 31vw, 10rem); margin: 0; }
+  .start-intro p { grid-column: 1/-1; text-wrap: pretty; margin: .45rem 0 0; max-width: none; }
+  .start-footer { padding-block: .5rem; }
 }
 @media (max-width: 420px) {
   .start { padding: 0 1rem; }
@@ -293,6 +345,19 @@
   .start .login-inline-form > svg { display: none; }
   #offline-name { padding-left: .7rem; }
   .login-panel { padding-inline: 1rem; }
+}
+
+@media (max-width: 840px) and (max-height: 720px) {
+  .start-bar { padding-block: .5rem; }
+  .login-panel { padding-top: 1rem; }
+  .login-details__summary { min-height: 44px; }
+  .start-divider { margin-block: .75rem; }
+  #offline-form { margin-bottom: .85rem; }
+}
+@media (max-width: 430px) {
+  .welcome .first-steps { padding: 1rem; }
+  .welcome .first-steps li { padding-left: 2.6rem; }
+  .welcome__actions .btn { padding-inline: .55rem; font-size: .9rem; }
 }
 
 #recovery-phrase-modal .modal__form { gap: 1.15rem; }

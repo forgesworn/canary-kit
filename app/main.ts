@@ -670,12 +670,12 @@ function buildShell(): void {
 
       <main class="content" id="content">
         <div id="welcome-container"></div>
-        <div id="hero-container"></div>
         <div id="duress-alert-banner" hidden></div>
-        <div id="members-container"></div>
+        <div id="hero-container"></div>
         <div id="verify-container"></div>
-        <div id="beacon-container"></div>
         <div id="liveness-container"></div>
+        <div id="members-container"></div>
+        <div id="beacon-container"></div>
         <div id="settings-container"></div>
       </main>
     </div>
@@ -698,45 +698,53 @@ function buildShell(): void {
 
 // ── Sidebar toggle (mobile) ────────────────────────────────────
 
+let sidebarListeners: AbortController | undefined
+
 function wireSidebarToggle(): void {
-  const hamburger = document.getElementById('hamburger')
-  const sidebar = document.getElementById('sidebar')
-  const overlay = document.getElementById('sidebar-overlay')
+  sidebarListeners?.abort()
+  sidebarListeners = new AbortController()
+  const { signal } = sidebarListeners
+  const header = document.getElementById('header')!
+  const sidebar = document.getElementById('sidebar')!
+  const overlay = document.getElementById('sidebar-overlay')!
+  const content = document.getElementById('content')!
+  const mobile = matchMedia('(max-width: 960px)')
+  const groupsTab = () => header.querySelector<HTMLButtonElement>('[data-view="groups"]')
 
-  if (!hamburger || !sidebar || !overlay) return
-
-  function openSidebar(): void {
-    sidebar!.classList.add('sidebar--open')
-    overlay!.classList.add('sidebar-overlay--visible')
-    hamburger!.setAttribute('aria-expanded', 'true')
-  }
-
-  function closeSidebar(): void {
-    sidebar!.classList.remove('sidebar--open')
-    overlay!.classList.remove('sidebar-overlay--visible')
-    hamburger!.setAttribute('aria-expanded', 'false')
-  }
-
-  hamburger.setAttribute('aria-expanded', 'false')
-
-  hamburger.addEventListener('click', () => {
-    const isOpen = sidebar!.classList.contains('sidebar--open')
-    if (isOpen) {
-      closeSidebar()
+  function setOpen(open: boolean) {
+    sidebar.classList.toggle('sidebar--open', open)
+    overlay.classList.toggle('sidebar-overlay--visible', open)
+    content.inert = open
+    const tab = groupsTab()
+    if (mobile.matches && getState().view === 'groups') {
+      tab?.setAttribute('aria-controls', 'sidebar')
+      tab?.setAttribute('aria-expanded', String(open))
     } else {
-      openSidebar()
+      tab?.removeAttribute('aria-controls')
+      tab?.removeAttribute('aria-expanded')
     }
-  })
+    if (open) sidebar.querySelector<HTMLElement>('.group-list__item:not([hidden]), #create-group-btn')?.focus()
+  }
 
-  overlay.addEventListener('click', () => {
-    closeSidebar()
-  })
-
-  // Close sidebar when a group is selected (so content is visible on mobile).
-  sidebar.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('[data-group-id]')
-    if (target) closeSidebar()
-  })
+  // The header's children are replaced on render. Listen on the persistent shell.
+  header.addEventListener('click', e => {
+    const tab = (e.target as Element).closest('[data-view]')
+    if (!tab) return
+    const toggle = mobile.matches && tab === groupsTab() && !document.getElementById('groups-view')?.hidden
+    setOpen(toggle && !sidebar.classList.contains('sidebar--open'))
+  }, { signal })
+  overlay.addEventListener('click', () => { setOpen(false); groupsTab()?.focus() }, { signal })
+  sidebar.addEventListener('click', e => {
+    if ((e.target as Element).closest('button')) setOpen(false)
+    if ((e.target as Element).closest('[data-group-id]')) window.scrollTo(0, 0)
+  }, { signal })
+  document.getElementById('app')!.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && sidebar.classList.contains('sidebar--open')) {
+      setOpen(false)
+      groupsTab()?.focus()
+    }
+  }, { signal })
+  mobile.addEventListener('change', () => setOpen(false), { signal })
 }
 
 // ── Render loop ────────────────────────────────────────────────
@@ -759,6 +767,8 @@ function render(): void {
   const callDemoView = document.getElementById('call-demo-view')
   const identitiesView = document.getElementById('identities-view')
 
+  const activeView = view === 'groups' ? groupsView : view === 'call-demo' ? callDemoView : identitiesView
+  if (activeView?.hidden || activeView?.style.display === 'none') window.scrollTo(0, 0)
   if (groupsView) groupsView.hidden = view !== 'groups'
   if (callDemoView) callDemoView.hidden = view !== 'call-demo'
   if (identitiesView) identitiesView.style.display = view === 'identities' ? '' : 'none'
