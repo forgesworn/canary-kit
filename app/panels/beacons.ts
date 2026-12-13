@@ -160,7 +160,13 @@ function refreshLocationControls(container: HTMLElement): void {
   toggle.classList.toggle('btn--primary', watching)
   note.hidden = !watching
   const destination = locationWatch && groups[locationWatch.groupId]?.name
-  const status = watching ? `Location updates enabled for ${destination || 'another group'}.` : ''
+  let status = ''
+  if (locationWatch) {
+    status = `Location updates enabled for members of ${destination || 'another group'}.`
+    if (locationWatch.groupId !== activeGroupId) {
+      status += ` The precision below only applies to ${group.name}.`
+    }
+  }
   if (note.textContent !== status) note.textContent = status
   const checkInNotice = document.getElementById('checkin-notice')
   if (checkInNotice) checkInNotice.textContent = checkInLocationNotice()

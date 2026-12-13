@@ -67,6 +67,9 @@ test('use the available width for both sides of a call and keep check-ins above 
   await page.keyboard.press('Escape')
   await expect(page.locator('#content')).toHaveJSProperty('inert', false)
   await expect(page.locator('#sidebar')).not.toBeInViewport({ timeout: 1500 })
+  await page.locator('[data-view=groups]').click()
+  await page.locator('#sync-groups-btn').click()
+  await expect(page.locator('[data-view=groups]')).toBeFocused()
   await page.locator('[data-view=call-demo]').click()
   await expect(page.locator('.call-sim')).toBeInViewport()
   await page.locator('[data-view=identities]').click()
@@ -107,6 +110,7 @@ test('check-in explains ongoing updates and offers a stop control without waitin
   await page.locator('[data-beacon-precision="4"]').click()
   await expect(page.locator('[data-beacon-precision="4"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('#beacon-share-note')).toContainText('Family')
+  await expect(page.locator('#beacon-share-note')).toContainText('Friends')
   // A late fix for Family must never appear on the Friends map.
   await deliver()
   await expect.soft(page.locator('#beacon-list')).toContainText('No beacons yet')

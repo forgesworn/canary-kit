@@ -742,6 +742,8 @@ function wireSidebarToggle(): void {
       window.scrollTo(0, 0)
       // Focus the persistent main landmark after the group heading has updated.
       requestAnimationFrame(() => content.focus({ preventScroll: true }))
+    } else if (mobile.matches && target.id === 'sync-groups-btn') {
+      groupsTab()?.focus()
     }
   }, { signal })
   document.getElementById('app')!.addEventListener('keydown', e => {
