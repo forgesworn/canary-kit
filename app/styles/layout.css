@@ -103,7 +103,7 @@ body::after {
   align-items: center;
   justify-content: space-between;
   padding: 0 1.5rem;
-  background: rgba(10, 14, 23, 0.92);
+  background: rgba(13, 24, 29, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -144,7 +144,7 @@ body::after {
 
 .layout {
   display: grid;
-  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -169,7 +169,7 @@ body::after {
 
 @media (max-width: 768px) {
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .header {
@@ -237,7 +237,7 @@ body::after {
   }
 
   .panels-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

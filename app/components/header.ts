@@ -1,5 +1,6 @@
 // app/components/header.ts — Header component: brand, theme toggle, relay status, identity
 
+import { canaryMark } from './canary.js'
 import { getState, update } from '../state.js'
 import { teardownSync } from '../sync.js'
 import { isConnected, getRelayCount } from '../nostr/connect.js'
@@ -32,7 +33,10 @@ function applyTheme(theme: Theme): void {
 function updateToggleLabel(btn: HTMLButtonElement): void {
   const theme = currentTheme()
   btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')
-  btn.textContent = '◐'
+  const symbol = theme === 'dark'
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>'
+    : '<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>'
+  btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">${symbol}</svg>`
 }
 
 function handleThemeToggle(btn: HTMLButtonElement): void {
@@ -40,6 +44,14 @@ function handleThemeToggle(btn: HTMLButtonElement): void {
   applyTheme(next)
   update({ settings: { ...getState().settings, theme: next } })
   updateToggleLabel(btn)
+}
+
+export function wireThemeToggle(container: HTMLElement): void {
+  const btn = container.querySelector<HTMLButtonElement>('#theme-toggle')
+  if (btn) {
+    updateToggleLabel(btn)
+    btn.addEventListener('click', () => handleThemeToggle(btn))
+  }
 }
 
 // ── Public API ─────────────────────────────────────────────────
@@ -53,8 +65,8 @@ export function renderHeader(container: HTMLElement): void {
 
   container.innerHTML = `
     <button class="header__hamburger" id="hamburger" aria-label="Toggle menu">&#9776;</button>
-    <div class="header__brand">CANARY <span class="header__version">v${__APP_VERSION__}</span></div>
-    <nav class="header__nav" id="header-nav">
+    <div class="header__brand">${canaryMark}<span class="header__name">CANARY</span> <span class="header__version">v${__APP_VERSION__}</span></div>
+    <nav class="header__nav" id="header-nav" aria-label="Workspace">
       <button class="header__nav-tab${view === 'groups' ? ' header__nav-tab--active' : ''}" data-view="groups">Groups</button>
       <button class="header__nav-tab${view === 'call-demo' ? ' header__nav-tab--active' : ''}" data-view="call-demo">Call Demo</button>
       <button class="header__nav-tab${view === 'identities' ? ' header__nav-tab--active' : ''}" data-view="identities">Identities</button>
@@ -81,11 +93,7 @@ export function renderHeader(container: HTMLElement): void {
 
   wirePersonaPicker(container)
 
-  const btn = container.querySelector<HTMLButtonElement>('#theme-toggle')
-  if (btn) {
-    updateToggleLabel(btn)
-    btn.addEventListener('click', () => handleThemeToggle(btn))
-  }
+  wireThemeToggle(container)
 
   const resetBtn = container.querySelector<HTMLButtonElement>('#reset-btn')
   if (resetBtn) {
