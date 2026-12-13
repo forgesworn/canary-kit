@@ -332,8 +332,12 @@ export function createSession(config: SessionConfig): Session {
       if (!isFixedCounter || tolerance !== 0) {
         throw new Error('verifyOnce requires a fixed counter and zero tolerance')
       }
+      // A fixed handoff must never consume the verifier’s own phrase, even
+      // if a short encoding maps both roles to the same spoken value.
+      const normalised = spoken.toLowerCase().trim().replace(/\s+/g, ' ')
+      const reflected = timingSafeStringEqual(normalised, session.myToken())
       const result = session.verify(spoken)
-      if (result.status === 'invalid') return result
+      if (reflected || result.status === 'invalid') return { status: 'invalid' }
       // Both normal and duress outcomes spend the same event in this direction.
       const scope = encoder.encode(`canary:consume:v1\0${config.namespace}\0${theirRole}\0`)
       const key = bytesToHex(hmacSha256(secret, concatBytes(scope, counterBe32(getCounter()))))
