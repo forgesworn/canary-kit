@@ -2303,8 +2303,8 @@ function showLoginScreen(): void {
     if (collectedShares.length < shamirThreshold) return
 
     try {
-      const { reconstructSecret } = await import('@forgesworn/shamir-words')
-      const secretBytes = reconstructSecret(collectedShares, shamirThreshold)
+      const { reconstructSecretStrict } = await import('@forgesworn/shamir-words')
+      const secretBytes = reconstructSecretStrict(collectedShares, shamirThreshold)
       const phrase = new TextDecoder().decode(secretBytes)
 
       // Validate the reconstructed mnemonic
