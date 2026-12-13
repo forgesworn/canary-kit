@@ -678,8 +678,7 @@ select.input option {
 }
 @media (max-width: 480px) {
   .hero__group .songbird { width: 6.4rem; }
-  .hero__timing { gap: .5rem; }
-  #content .hero__countdown { flex-basis: 7rem; }
+  .hero__timing { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(48%); gap: .5rem; }
   #content .hero__countdown-label { line-height: 1.3; margin-top: .35rem; text-wrap: balance; }
   #content .verify-member-list { grid-template-columns: repeat(auto-fit, minmax(min(6rem,100%),1fr)); }
   #content .verify-member-btn { padding-inline: .45rem; }
@@ -687,6 +686,17 @@ select.input option {
   #content .hero__hint { margin-top: .5rem; line-height: 1.4; }
   #content .verify-panel .panel__title { margin-bottom: .45rem; }
   #content .verify-panel > .settings-hint { margin-bottom: .65rem; line-height: 1.4; }
+}
+@media (max-width: 359px) {
+  #content { --inset: .8rem; --gutter: .65rem; padding-top: .55rem; }
+  .hero__group .songbird { width: 5rem; }
+  .hero__identity { font-size: .85rem; }
+  .hero__actions .invite-suffix { display: none; }
+  #group-title { font-size: 1.8rem; }
+  #content .hero { gap: .65rem; }
+  #content .hero__word { min-height: 2.25rem; line-height: 1.25; margin-block: .15rem .35rem; }
+  #content .hero__hint { text-wrap: balance; }
+  .hero__timing .btn { padding: .4rem .5rem; line-height: 1.35; }
 }
 
 /* ── .hero__word ─────────────────────────────────────────── */

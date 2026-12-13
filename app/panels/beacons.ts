@@ -237,7 +237,7 @@ export async function renderBeacons(container: HTMLElement): Promise<void> {
         <span class="settings-hint" id="beacon-share-note" role="status" hidden></span>
       </div>
       <div class="beacon-precision">
-        <span class="input-label">Check-in location precision</span>
+        <span class="input-label">Precision for check-ins and live sharing</span>
         <div class="segmented" id="beacon-precision-picker">
           ${PRECISION_PRESETS.map(p =>
             `<button class="segmented__btn" data-beacon-precision="${p.value}" title="${p.hint}">${p.label}</button>`

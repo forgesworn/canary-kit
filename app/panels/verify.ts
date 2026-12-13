@@ -124,7 +124,7 @@ export function renderVerify(container: HTMLElement): void {
   container.innerHTML = `
     <section class="panel verify-panel">
       <h2 class="panel__title">Check a caller</h2>
-      <p class="settings-hint">Choose the caller, then the words you hear.</p>
+      <p class="settings-hint">Pick a name, then what you heard.</p>
 
       <div class="verify-member-list" id="verify-member-list">
         ${memberButtons}

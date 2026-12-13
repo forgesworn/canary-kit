@@ -214,7 +214,7 @@ export function renderHero(container: HTMLElement): void {
       </div>
       <div class="hero__actions">
         ${group.members.length >= 2 ? '<button class="btn btn--outline" id="hero-call-btn" type="button">Verify call</button>' : ''}
-        <button class="btn" id="hero-invite-btn" type="button">Invite someone</button>
+        <button class="btn" id="hero-invite-btn" type="button" aria-label="Invite someone"><span>Invite<span class="invite-suffix"> someone</span></span></button>
         <button class="btn" id="hero-settings-btn" type="button" aria-label="Open group settings" title="Group settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h10m6 0h2"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>
         </button>
@@ -226,7 +226,7 @@ export function renderHero(container: HTMLElement): void {
         <div class="hero__word hero__word--masked" id="hero-word">${masked}</div>
         <button class="hero__reveal-btn btn btn--primary" id="hero-reveal-btn" type="button"
           aria-label="Hold to reveal verification word">Hold to reveal</button>
-        <p class="hero__hint">Hold the left side for your usual phrase or the right for your alternate.</p>
+        <p class="hero__hint">Hold left for your usual phrase or right for your alternate.</p>
       </div>
       <div class="hero__timing">
         <div class="hero__countdown">
