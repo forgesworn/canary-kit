@@ -82,10 +82,16 @@ test('use the available width for both sides of a call and keep check-ins above 
 test('check-in explains ongoing updates and offers a stop control without waiting for a position', async ({ page }) => {
   await start(page)
   await page.evaluate(() => {
-    navigator.geolocation.watchPosition = () => 37
+    const geo = navigator.geolocation
+    const pending: PositionCallback[] = []
+    geo.watchPosition = callback => { pending.push(callback); return 37 }
     navigator.geolocation.clearWatch = () => {}
-    navigator.geolocation.getCurrentPosition = () => {}
+    geo.getCurrentPosition = callback => { pending.push(callback) }
+    Object.assign(geo, {
+      deliver: () => Promise.all(pending.map(cb => cb({ coords: { latitude: 0, longitude: 0 } } as GeolocationPosition))),
+    })
   })
+  const deliver = () => page.evaluate(() => (navigator.geolocation as Geolocation & { deliver(): Promise<void[]> }).deliver())
   await page.locator('#welcome-create').click()
   await page.locator('[name=name]').fill('Family')
   await page.locator('#modal-form button[type=submit]').click()
@@ -101,8 +107,31 @@ test('check-in explains ongoing updates and offers a stop control without waitin
   await page.locator('[data-beacon-precision="4"]').click()
   await expect(page.locator('[data-beacon-precision="4"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('#beacon-share-note')).toContainText('Family')
+  // A late fix for Family must never appear on the Friends map.
+  await deliver()
+  await expect.soft(page.locator('#beacon-list')).toContainText('No beacons yet')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('[data-view=groups]').click()
+  await page.locator('[data-group-id]').filter({ hasText: 'Family' }).click()
+  await expect(page.locator('#group-title')).toHaveText('Family')
+  await expect(page.locator('#sidebar-overlay')).toBeHidden()
+  await expect(page.locator('#content')).toHaveJSProperty('inert', false)
+  await expect(page.locator('#hero-reveal-btn')).toBeInViewport()
+  await deliver()
+  await expect(page.locator('#beacon-list')).not.toContainText('No beacons yet')
   await toggle.click()
+  await deliver()
+  await expect(page.locator('#beacon-list')).toContainText('No beacons yet')
   await expect(toggle).toHaveText('Share location')
   await expect(page.locator('#beacon-share-note')).toBeHidden()
   await expect(page.locator('#checkin-btn')).toHaveAccessibleDescription(/starts location updates/)
+  await page.evaluate(() => {
+    navigator.geolocation.watchPosition = (_, error) => {
+      queueMicrotask(() => error?.({ code: 1 } as GeolocationPositionError))
+      return 38
+    }
+  })
+  await toggle.click()
+  await expect(page.locator('.toast').filter({ hasText: 'Location permission denied' })).toBeVisible()
+  await expect(toggle).toHaveText('Share location')
 })
