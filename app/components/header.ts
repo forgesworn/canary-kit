@@ -64,7 +64,6 @@ export function renderHeader(container: HTMLElement): void {
   const view = getState().view
 
   container.innerHTML = `
-    <button class="header__hamburger" id="hamburger" aria-label="Toggle menu">&#9776;</button>
     <a class="header__brand" ${homeLink}>${canaryMark}<span class="header__name">CANARY</span></a>
     <nav class="header__nav" id="header-nav" aria-label="Workspace">
       <button class="header__nav-tab${view === 'groups' ? ' header__nav-tab--active' : ''}" data-view="groups">Groups</button>
@@ -91,6 +90,11 @@ export function renderHeader(container: HTMLElement): void {
     </div>
   `
 
+  const groupsTab = container.querySelector<HTMLButtonElement>('[data-view="groups"]')!
+  if (matchMedia('(max-width: 960px)').matches && view === 'groups') {
+    groupsTab.setAttribute('aria-controls', 'sidebar')
+    groupsTab.setAttribute('aria-expanded', String(document.getElementById('sidebar')?.classList.contains('sidebar--open')))
+  }
   wirePersonaPicker(container)
 
   wireThemeToggle(container)
@@ -130,17 +134,6 @@ export function renderHeader(container: HTMLElement): void {
     if (!tab) return
     const targetView = tab.dataset.view as 'groups' | 'call-demo' | 'identities'
     if (!targetView) return
-
-    // On mobile, the Groups tab also toggles the sidebar
-    if (targetView === 'groups' && window.innerWidth <= 768) {
-      const sidebar = document.getElementById('sidebar')
-      const overlay = document.getElementById('sidebar-overlay')
-      if (sidebar && overlay) {
-        const isOpen = sidebar.classList.contains('sidebar--open')
-        sidebar.classList.toggle('sidebar--open', !isOpen)
-        overlay.classList.toggle('sidebar-overlay--visible', !isOpen)
-      }
-    }
 
     if (targetView !== getState().view) {
       update({ view: targetView })

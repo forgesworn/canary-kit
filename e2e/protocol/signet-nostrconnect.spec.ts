@@ -7,6 +7,7 @@ import { decrypt, encrypt, getConversationKey } from 'nostr-tools/nip44'
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools/pure'
 
 import { test, expect } from '../fixtures.js'
+import { expectGroupNavigation } from '../helpers.js'
 import { MockRelay } from '../mock-relay.js'
 
 type RelayMessage =
@@ -174,7 +175,7 @@ test.describe('Signet NostrConnect browser flow', () => {
       await signer.approveNostrConnect(uri)
 
       await expect(page.locator('#signet-login-dialog')).toBeHidden({ timeout: 10_000 })
-      await expect(page.locator('#sidebar')).toBeVisible({ timeout: 10_000 })
+      await expectGroupNavigation(page)
       await expect(page.locator('#signet-login-nc-status')).toBeHidden()
       expect(signer.requests).toContain('sign_event')
 

@@ -14,13 +14,15 @@ export function renderWelcome(container: HTMLElement): void {
   container.hidden = false
   container.innerHTML = `
     <section class="welcome">
-      ${songbirdArt}
-      <h1 class="welcome__title">Your first group</h1>
-      ${firstSteps}
+      <div class="welcome__intro">
+        ${songbirdArt}
+        <h1 class="welcome__title">Your first group</h1>
+      </div>
       <div class="welcome__actions">
         <button class="btn btn--primary btn--lg" id="welcome-create">Create Group</button>
         <button class="btn btn--ghost btn--lg" id="welcome-join">Join with Invite</button>
       </div>
+      ${firstSteps}
     </section>
   `
 

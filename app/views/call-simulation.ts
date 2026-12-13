@@ -117,7 +117,7 @@ export function renderCallSimulation(container: HTMLElement): void {
   container.innerHTML = `
     <div class="call-sim">
       <div class="call-sim__header">
-        <h2 class="call-sim__title">CANARY Call Verification Demo</h2>
+        <h1 class="call-sim__title">Practise a call</h1>
         <div class="call-sim__scenarios" id="call-scenarios">
           ${Object.entries(SCENARIOS).map(([key, s]) =>
             `<button class="btn call-sim__scenario-btn${_scenario === s ? ' call-sim__scenario-btn--active' : ''}" data-scenario="${key}">${s.label}</button>`

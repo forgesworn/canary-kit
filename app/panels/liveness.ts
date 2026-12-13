@@ -5,7 +5,7 @@ import { deriveLivenessToken } from 'canary-kit/token'
 import { getCounter } from 'canary-kit'
 import { broadcastAction } from '../sync.js'
 import { showToast } from '../components/toast.js'
-import { sendLocationPing } from './beacons.js'
+import { checkInLocationNotice, sendLocationPing } from './beacons.js'
 import { escapeHtml } from '../utils/escape.js'
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -90,22 +90,22 @@ export function renderLiveness(container: HTMLElement): void {
 
   container.innerHTML = `
     <section class="panel liveness-panel">
-      <h3 class="panel__title">Liveness</h3>
+      <div class="checkin-heading">
+        <h2 class="panel__title">Check-ins</h2>
+        ${showCheckinBtn ? '<button class="btn" id="checkin-btn" type="button" aria-describedby="checkin-notice">I’m alive</button>' : ''}
+      </div>
+      ${showCheckinBtn ? `<p id="checkin-notice" class="settings-hint">${escapeHtml(checkInLocationNotice())}</p>` : ''}
 
       <div class="settings-section">
         <span class="input-label">Check-in interval</span>
         <div class="segmented" id="liveness-interval-picker">
           ${intervalButtons}
         </div>
-        <p class="settings-hint">How often members must check in</p>
       </div>
 
       <ul class="liveness-list" id="liveness-list">
         ${memberItems}
       </ul>
-      ${showCheckinBtn ? `
-        <button class="btn btn--primary" id="checkin-btn" type="button" title="Check in with your group and share your approximate location">I'm Alive</button>
-      ` : ''}
     </section>
   `
 
@@ -157,7 +157,7 @@ export function renderLiveness(container: HTMLElement): void {
         document.getElementById('beacon-container')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }, 300)
 
-      showToast('Check-in sent — location updated', 'success', 2000)
+      showToast('Check-in recorded', 'success', 2000)
     } catch (err) {
       console.error('[canary:liveness] Check-in failed:', err)
       showToast('Check-in failed', 'error', 3000)
