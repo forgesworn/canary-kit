@@ -34,7 +34,7 @@ try {
       await page.locator('#sample-a').filter({hasText:'inject micron'}).waitFor({timeout:5000})
       assert.equal(await page.locator('#sample-b').textContent(),'steak beef')
       // Reproduce an edge-injected script without contacting any other host.
-      const probe = 'https://analytics.invalid/blocked.js'
+      const probe = 'https://analytics.invalid/beacon.min.js/v0123456789abcdef0123456789abcdef'
       if (outDir && engine === chromium) {
         let intercepted = false
         await page.route(probe, route => { intercepted = true; return route.abort() })
@@ -92,11 +92,15 @@ try {
         // blocks a script before the network. Pending requests, DNS errors,
         // successful responses and every non-GET must still fail.
         const url = new URL(req.url())
-        const injected = publicRoot
-          ? url.origin === 'https://static.cloudflareinsights.com' && url.pathname === '/beacon.min.js'
-          : req.url() === probe
+        const beaconPath = /^\/beacon\.min\.js(?:\/v[a-f0-9]{16,128})?$/.test(url.pathname)
+        const injected = beaconPath && (publicRoot
+          ? url.origin === 'https://static.cloudflareinsights.com'
+          : req.url() === probe)
+        const reason = req.failure()?.errorText
+        const state = reason ?? 'pending or delivered'
+        console.log('Network check', req.method(), url.origin, 'beacon path', beaconPath, 'result', state)
         if (injected && req.method() === 'GET' && req.resourceType() === 'script' &&
-            req.failure()?.errorText === 'csp') {
+            reason === 'csp') {
           console.log('Content Security Policy blocked the injected script before fetch')
           continue
         }
