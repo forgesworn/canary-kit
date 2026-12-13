@@ -1,6 +1,6 @@
 // app/components/header.ts — Header component: brand, theme toggle, relay status, identity
 
-import { canaryMark } from './canary.js'
+import { canaryMark, homeLink } from './canary.js'
 import { getState, update } from '../state.js'
 import { teardownSync } from '../sync.js'
 import { isConnected, getRelayCount } from '../nostr/connect.js'
@@ -65,7 +65,7 @@ export function renderHeader(container: HTMLElement): void {
 
   container.innerHTML = `
     <button class="header__hamburger" id="hamburger" aria-label="Toggle menu">&#9776;</button>
-    <div class="header__brand">${canaryMark}<span class="header__name">CANARY</span> <span class="header__version">v${__APP_VERSION__}</span></div>
+    <a class="header__brand" ${homeLink}>${canaryMark}<span class="header__name">CANARY</span></a>
     <nav class="header__nav" id="header-nav" aria-label="Workspace">
       <button class="header__nav-tab${view === 'groups' ? ' header__nav-tab--active' : ''}" data-view="groups">Groups</button>
       <button class="header__nav-tab${view === 'call-demo' ? ' header__nav-tab--active' : ''}" data-view="call-demo">Call Demo</button>

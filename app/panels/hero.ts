@@ -7,6 +7,7 @@ import { burnWord } from '../actions/groups.js'
 import type { AppGroup } from '../types.js'
 import { groupMode } from '../types.js'
 import { toTokenEncoding, GROUP_CONTEXT, formatForDisplay } from '../utils/encoding.js'
+import { songbirdArt } from '../components/canary.js'
 import { escapeHtml } from '../utils/escape.js'
 import { showToast } from '../components/toast.js'
 
@@ -205,31 +206,32 @@ export function renderHero(container: HTMLElement): void {
   )
 
   container.innerHTML = `
-    <section class="hero">
-
-      <div class="hero__word-container">
-        <div class="hero__word hero__word--masked" id="hero-word">${masked}</div>
-        <button
-          class="hero__reveal-btn btn"
-          id="hero-reveal-btn"
-          type="button"
-          aria-label="Hold to reveal verification word"
-        >Hold to Reveal</button>
-      </div>
-
-      <div class="hero__countdown">
-        <div class="hero__progress">
-          <div class="hero__progress-bar" id="hero-progress-bar" style="width: ${progressPct}%"></div>
+    <section class="hero" aria-labelledby="group-title">
+      <div class="hero__group">
+        <div>
+          <h1 id="group-title">${escapeHtml(group.name)}</h1>
+          <span>${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}</span>
         </div>
-        <span class="hero__countdown-label" id="hero-countdown-label">${formatRotationLabel(secsLeft, group.rotationInterval)}</span>
+        ${songbirdArt}
       </div>
-
-      <p class="hero__hint">Press and hold to reveal. Tap the right side for your alternate word.</p>
-
-      <button class="btn btn--ghost" id="burn-btn" type="button" title="Rotate to a new word now. All group members will get a new word too.">I used this word</button>
-      <button class="btn btn--outline" id="hero-invite-btn" type="button" title="Share group access with someone new">Invite Someone</button>
-      ${group.members.length >= 2 ? `<button class="btn btn--outline" id="hero-call-btn" type="button" title="Start a phone call verification">Verify Call</button>` : ''}
-
+      <div class="hero__word-container">
+        <span class="hero__label">Your call phrase</span>
+        <div class="hero__word hero__word--masked" id="hero-word">${masked}</div>
+        <button class="hero__reveal-btn btn btn--primary" id="hero-reveal-btn" type="button"
+          aria-label="Hold to reveal verification word">Hold to reveal</button>
+        <p class="hero__hint">Hold the left side for your usual phrase or the right for your alternate.</p>
+        <div class="hero__countdown">
+          <div class="hero__progress">
+            <div class="hero__progress-bar" id="hero-progress-bar" style="width: ${progressPct}%"></div>
+          </div>
+          <span class="hero__countdown-label" id="hero-countdown-label">${formatRotationLabel(secsLeft, group.rotationInterval)}</span>
+        </div>
+      </div>
+      <div class="hero__actions">
+        ${group.members.length >= 2 ? `<button class="btn btn--outline" id="hero-call-btn" type="button" title="Start a phone call verification">Verify call</button>` : ''}
+        <button class="btn btn--outline" id="hero-invite-btn" type="button" title="Share group access with someone new">Invite someone</button>
+        <button class="btn btn--ghost" id="burn-btn" type="button" title="Rotate to a new word now. All group members will get a new word too.">I used this word</button>
+      </div>
     </section>
   `
 

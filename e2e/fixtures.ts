@@ -4,10 +4,10 @@ import { MockRelay } from './mock-relay.js'
 import { trackConsoleErrors } from './helpers.js'
 
 type CanaryFixtures = {
-  /** A clean page with no prior state — navigated to / and ready for login. */
+  /** A clean page with no prior state — navigated to /app/ and ready for login. */
   cleanPage: Page
 
-  /** Two isolated browser contexts, each navigated to /. For multi-user tests. */
+  /** Two isolated browser contexts, each navigated to /app/. For multi-user tests. */
   twoUsers: { pageA: Page; pageB: Page; contextA: BrowserContext; contextB: BrowserContext }
 
   /** Mock NIP-01 relay instance (started before test, stopped after). */
@@ -21,7 +21,7 @@ export const test = base.extend<CanaryFixtures>({
   cleanPage: async ({ browser }, use) => {
     const context = await browser.newContext()
     const page = await context.newPage()
-    await page.goto('/')
+    await page.goto('/app/')
     await use(page)
     await context.close()
   },
@@ -31,8 +31,8 @@ export const test = base.extend<CanaryFixtures>({
     const contextB = await browser.newContext()
     const pageA = await contextA.newPage()
     const pageB = await contextB.newPage()
-    await pageA.goto('/')
-    await pageB.goto('/')
+    await pageA.goto('/app/')
+    await pageB.goto('/app/')
     await use({ pageA, pageB, contextA, contextB })
     await contextA.close()
     await contextB.close()

@@ -134,6 +134,50 @@ try {
       }
       assert.deepEqual(errors,[])
       if (process.env.SPOKEN_CAPTURE) await page.screenshot({path:process.env.SPOKEN_CAPTURE + engine.name() + width + '.png',fullPage:true})
+      if (engine === chromium && width === 375) {
+        const context = await browser.newContext({ viewport: { width: 375, height: 844 } })
+        const home = await context.newPage()
+        home.setDefaultTimeout(12000)
+        await home.goto(origin + '/')
+        await home.getByRole('link', { name: 'Open Canary', exact: true }).waitFor()
+        assert.equal(await home.locator('#app, #login-signet').count(), 0)
+        await home.locator('.illustration img').evaluate(img => img.decode())
+        await home.getByLabel('Try a mismatch').check()
+        assert.equal(await home.locator('p.different').isVisible(), true)
+        assert.equal(await home.evaluate(() => document.body.scrollWidth <= innerWidth), true)
+        if (outDir) {
+          // The production host may answer a directory request with root HTML.
+          await home.route(origin + '/app/', async route => {
+            await route.fulfill({ response: await home.request.get(origin + '/index.html') })
+          })
+        }
+        await home.getByRole('link', { name: 'Open Canary', exact: true }).click()
+        await home.locator('#login-signet').waitFor()
+        assert.match(new URL(home.url()).pathname, /^\/app\/(?:index\.html)?$/)
+        await home.locator('.start .songbird img').evaluate(img => img.decode())
+        const manifest = await (await home.request.get(origin + '/manifest.json')).json()
+        assert.equal(new URL(manifest.start_url, origin).pathname, '/app/index.html')
+        if (outDir) {
+          await home.waitForFunction(() => navigator.serviceWorker.controller !== null)
+          const worker = new URL(await home.evaluate(() => navigator.serviceWorker.controller.scriptURL))
+          assert.match(worker.searchParams.get('v') ?? '', /^canary-site-[a-f0-9]{16}$/)
+          const cachedPaths = await home.evaluate(async () => {
+            const cache = await caches.open(new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v'))
+            return (await cache.keys()).map(request => new URL(request.url).pathname)
+          })
+          assert.ok(cachedPaths.some(path => path.startsWith('/assets/maplibre-gl-worker-')), 'Missing map worker module')
+          await context.setOffline(true)
+          await home.goto(origin + '/app/index.html')
+          await home.locator('#login-signet').waitFor()
+          await home.goto(origin + '/')
+          await home.getByRole('link', { name: 'Open Canary', exact: true }).waitFor()
+          await home.goto(origin + path + '?words=3&tolerance=2#odds')
+          await home.getByText('1 in 1.72 billion', { exact: true }).waitFor()
+          await context.setOffline(false)
+        }
+        await context.close()
+        console.log('Canary homepage, practice call and separate app passed')
+      }
       console.log(engine.name(),width,origin,'passed')
     } finally { await browser.close() }
   }

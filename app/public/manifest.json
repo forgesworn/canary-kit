@@ -1,11 +1,13 @@
 {
-  "name": "CANARY — Deepfake-proof Verification",
+  "name": "Canary — Spoken verification",
   "short_name": "CANARY",
-  "description": "Spoken secrets. Silent alerts. Dead man's switch.",
-  "start_url": "./",
+  "description": "Compare changing phrases with people you trust on a call.",
+  "id": "/",
+  "scope": "./",
+  "start_url": "./app/index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#f59e0b",
+  "background_color": "#0d181d",
+  "theme_color": "#0d181d",
   "icons": [
     { "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml" },
     { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },

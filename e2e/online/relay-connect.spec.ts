@@ -8,7 +8,7 @@ test.describe('Relay connection', () => {
     mockRelay,
   }) => {
     await seedRelayUrl(page, mockRelay.url)
-    await page.goto('/')
+    await page.goto('/app/')
     await loginOffline(page, 'Tester')
     await createGroup(page, 'Online', { mode: 'online' })
     await page.waitForTimeout(1000)
