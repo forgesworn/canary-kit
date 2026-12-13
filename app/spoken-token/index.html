@@ -38,7 +38,7 @@
     <section id="calculator">
       <p class="eyebrow">Configuration calculator</p>
       <h2>How much does a word add?</h2>
-      <p>Compare the chance of one random guess matching an accepted phrase. Each extra word adds 2,048 possible choices.</p>
+      <p>Every extra word gives a guesser 2,048 times as many phrases to choose from. See how much the number of guesses matters too.</p>
       <div class="layout">
         <div class="fields">
           <label class="wide">Check type<select id="mode">
@@ -52,10 +52,33 @@
           <label>Identities<input id="roster" type="number" min="1" max="100" value="1" required disabled></label>
           <label id="group" class="wide" hidden><input type="checkbox" id="fallback" checked> Also accept the shared group phrase</label>
           <small class="wide" id="help">Enter 1–604,800 seconds and 1–100 identities.</small>
+          <div class="scenario wide">
+            <h3>Imagine 100,000 AI agents guessing</h3>
+            <label>How often does each agent get a guess checked?
+              <select id="pace">
+                <option value="86400">Once a second</option>
+                <option value="1440">Once a minute</option>
+                <option value="24">Once an hour</option>
+                <option value="1">Once a day</option>
+              </select>
+            </label>
+            <small>This example assumes a system checks every guess. On a call, you can stop after a mismatch. An app can limit attempts.</small>
+          </div>
         </div>
-        <div class="result" aria-live="polite" aria-atomic="true">
-          <span>Estimated chance per guess</span>
+        <div id="odds" class="result" aria-live="polite" aria-atomic="true">
+          <small id="settings" class="eyebrow"></small>
+          <span>Chance of a match with one random guess</span>
           <b id="chance">—</b>
+          <div class="limited">With three guesses on a call <strong id="limited">—</strong></div>
+          <div class="comparison">
+            <h3>If 100,000 AI agents guessed for 24 hours</h3>
+            <strong id="daily">—</strong>
+            <span>chance of at least one match</span>
+            <meter min="0" max="1" value="0" aria-hidden="true"></meter>
+            <span id="volume">—</span>
+            <strong id="alternative">—</strong>
+          </div>
+          <p>A lucky guess matches a phrase. It doesn’t reveal the shared secret.</p>
           <dl>
             <div><dt>Effective bits</dt><dd id="bits">—</dd></div>
             <div><dt>Candidate phrases</dt><dd id="candidates">—</dd></div>
@@ -65,7 +88,8 @@
       </div>
       <details><summary>How the estimate works</summary>
         <p>For N candidates and S possible phrases the model estimates 1 − (1 − 1/S)<sup>N</sup>. It counts the full tolerance window. For one speaker it counts only their role. For Canary it counts two phrases per identity and optionally a group phrase. A duress match is a separate signal.</p>
-        <p>Collisions, ambiguity checks and counter boundaries can change the actual count. The estimate assumes uniform independent outputs. It excludes repeated guesses, live relay and secret exposure. Limit attempts. Verification is stateless unless an application records use.</p>
+        <p>For a single-guess probability <em>p</em>, the chance of at least one match in <em>g</em> independent guesses is 1 − (1 − <em>p</em>)<sup>g</sup>. The day’s total counts checks against whichever phrases are valid at the time. A match can expire long before the day ends.</p>
+        <p>These are rounded estimates. The model assumes uniform random guesses, no feedback beyond a match and a constant chance per check. It assumes no special advantage for AI. Collisions, ambiguous results and counter boundaries can change the odds. Live relay, replay and exposed secrets fall outside this model.</p>
       </details>
     </section>
 

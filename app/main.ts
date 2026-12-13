@@ -6,6 +6,8 @@ import './styles/tokens.css'
 import './styles/theme.css'
 import './styles/layout.css'
 import './styles/components.css'
+import './styles/start.css'
+import { renderStart, type LoginInviteContext } from './components/start.js'
 
 import type { NostrConnectStatus } from 'signet-login'
 import {
@@ -385,14 +387,6 @@ function renderLoginRelayRows(): string {
       </li>
     `
   }).join('')
-}
-
-interface LoginInviteContext {
-  label: string
-  title: string
-  hint: string
-  signetButton: string
-  quickStartHint: string
 }
 
 function loginInviteContext(hash = window.location.hash): LoginInviteContext | null {
@@ -2059,30 +2053,27 @@ function showRecoveryPhraseModal(mnemonic: string): void {
 
   const form = document.createElement('div')
   form.className = 'modal__form'
-  form.style.maxWidth = '420px'
 
   const title = document.createElement('h2')
   title.className = 'modal__title'
-  title.textContent = 'Back up your recovery phrase'
+  d.setAttribute('aria-labelledby', 'backup-title')
+  title.id = 'backup-title'
+  title.textContent = 'Save your recovery phrase'
   form.appendChild(title)
 
   const hint = document.createElement('p')
   hint.className = 'invite-hint'
-  hint.textContent = "Write these words down in order. They're the only way to recover your account."
+  hint.textContent = 'Write these 12 words down in order. You’ll need them to restore your account.'
   form.appendChild(hint)
 
   const grid = document.createElement('div')
   grid.className = 'recovery-grid'
-  grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;margin:1rem 0;'
 
   words.forEach((word, i) => {
     const cell = document.createElement('div')
-    cell.style.cssText = 'border:1px solid var(--border);border-radius:4px;padding:0.5rem;text-align:center;font-family:var(--font-mono,monospace);font-size:0.8rem;'
     const num = document.createElement('span')
-    num.style.cssText = 'color:var(--text-muted);font-size:0.7rem;'
     num.textContent = `${i + 1}. `
     const w = document.createElement('span')
-    w.style.fontWeight = '500'
     w.textContent = word
     cell.append(num, w)
     grid.appendChild(cell)
@@ -2091,8 +2082,8 @@ function showRecoveryPhraseModal(mnemonic: string): void {
 
   const warning = document.createElement('p')
   warning.className = 'invite-hint'
-  warning.style.cssText = 'color:var(--duress);font-weight:500;'
-  warning.textContent = 'Do not share these words with anyone.'
+  warning.classList.add('backup-warning')
+  warning.textContent = 'Keep these words private. Never read them out on a call.'
   form.appendChild(warning)
 
   const actions = document.createElement('div')
@@ -2132,91 +2123,8 @@ function showLoginScreen(): void {
   const inviteContext = loginInviteContext()
   wireLoginHashRefresh()
 
-  app.innerHTML = `
-    <div class="lock-screen">
-      <h1 class="lock-screen__brand">CANARY</h1>
-      <p class="lock-screen__hint">${inviteContext ? 'Secure group invitation' : 'Check a shared phrase on a call'}</p>
+  renderStart(app, inviteContext, renderLoginRelayRows())
 
-      <div class="login-panel">
-        ${inviteContext ? `
-          <section class="login-invite">
-            <p class="login-invite__label">${escapeHtml(inviteContext.label)}</p>
-            <p class="login-invite__title">${escapeHtml(inviteContext.title)}</p>
-            <p class="settings-hint">${escapeHtml(inviteContext.hint)}</p>
-          </section>
-        ` : ''}
-
-        <div class="login-options">
-          <section class="login-card login-card--featured">
-            <div>
-              <p class="input-label__text">${inviteContext ? 'Join with Nostr' : 'Connect with Nostr'}</p>
-              <p class="settings-hint">${inviteContext ? 'Use Signet to keep your key in your signer while CANARY joins the group.' : 'Sync groups across devices via relays.'}</p>
-            </div>
-            <button class="btn btn--primary login-card__action" id="login-signet" type="button">${escapeHtml(inviteContext?.signetButton ?? 'Sign in with Signet')}</button>
-          </section>
-
-          <section class="login-card">
-            <div>
-              <p class="input-label__text">Quick Start</p>
-              <p class="settings-hint">${escapeHtml(inviteContext?.quickStartHint ?? 'No Nostr account needed. Enter your name to get started.')}</p>
-            </div>
-            <form id="offline-form" class="login-inline-form" autocomplete="off">
-              <input class="input login-inline-form__input" type="text" id="offline-name" placeholder="Enter your name" required />
-              <button class="btn btn--primary" type="submit">Start</button>
-            </form>
-          </section>
-        </div>
-
-        <details class="login-card login-details">
-          <summary class="login-details__summary">Recover Account</summary>
-          <div class="login-details__body">
-            <div class="login-tabs">
-              <button id="tab-recovery-phrase" type="button" class="btn btn--ghost btn--sm login-tabs__btn login-tabs__btn--active">Recovery Phrase</button>
-              <button id="tab-shamir-shares" type="button" class="btn btn--ghost btn--sm login-tabs__btn">Shamir Shares</button>
-            </div>
-
-            <div id="panel-recovery-phrase">
-              <p class="settings-hint">Paste your 12-word recovery phrase to restore your account.</p>
-              <form id="mnemonic-login-form" class="login-stack-form" autocomplete="off">
-                <textarea class="input login-secret-input" id="login-mnemonic" placeholder="Enter your 12 recovery words..." rows="3"></textarea>
-                <button class="btn btn--primary" type="submit">Recover account</button>
-              </form>
-            </div>
-
-            <div id="panel-shamir-shares" style="display: none;">
-              <p class="settings-hint">Paste Shamir shares one at a time to reconstruct your recovery phrase.</p>
-              <div class="login-stack-form">
-                <textarea class="input login-secret-input" id="shamir-share-input" placeholder="Paste a Shamir share (word list)..." rows="3"></textarea>
-                <button class="btn btn--primary" id="shamir-add-share" type="button">Add share</button>
-                <p class="settings-hint login-status-text" id="shamir-status"></p>
-                <ul id="shamir-share-list" class="login-share-list"></ul>
-                <button class="btn btn--primary" id="shamir-recover" type="button" disabled>Recover</button>
-              </div>
-            </div>
-          </div>
-        </details>
-
-        <details class="login-card login-details">
-          <summary class="login-details__summary">Relays</summary>
-          <div class="login-details__body">
-            <p class="settings-hint login-relay-label">Choose which relays CANARY reads from and writes to.</p>
-            <ul id="login-relay-list" class="login-relay-list">
-              ${renderLoginRelayRows()}
-            </ul>
-            <div class="login-relay-add">
-              <input class="input login-relay-add__input" type="url" id="login-relay-input" placeholder="wss://relay.example.com" />
-              <button class="btn btn--ghost btn--sm" id="login-relay-add" type="button">Add</button>
-              <button class="btn btn--ghost btn--sm" id="login-relay-reset" type="button">Reset</button>
-            </div>
-            <p class="settings-hint login-status-text" id="login-relay-status"></p>
-          </div>
-        </details>
-
-      </div>
-    </div>
-  `
-
-  // Quick Start — generate key silently, just ask for a name
   // Quick Start — generate mnemonic, derive keypair, show backup
   app.querySelector<HTMLFormElement>('#offline-form')?.addEventListener('submit', async (e) => {
     e.preventDefault()
