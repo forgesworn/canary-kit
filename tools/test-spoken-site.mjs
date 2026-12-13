@@ -22,19 +22,31 @@ try {
     try {
       const page = await browser.newPage({viewport:{width,height:850}})
       const errors = []
+      const unexpected = []
       page.on('pageerror',error => errors.push(error.message))
       page.on('request',req => {
         const url = new URL(req.url())
-        if (url.origin !== origin || req.method() !== 'GET') {
-          // Log the type and public endpoint only. Never print query strings or bodies.
-          errors.push(`Unexpected ${req.method()} ${req.resourceType()} ${url.origin}/${url.pathname.split('/')[1]}`)
-        }
+        if (url.origin !== origin || req.method() !== 'GET') unexpected.push(req)
       })
       const path = '/spoken-token/index.html'
       const response = await page.goto(origin + path)
       assert.equal(response.status(),200)
       await page.locator('#sample-a').filter({hasText:'inject micron'}).waitFor({timeout:5000})
       assert.equal(await page.locator('#sample-b').textContent(),'steak beef')
+      // Reproduce an edge-injected script without contacting any other host.
+      const probe = 'https://analytics.invalid/blocked.js'
+      if (outDir && engine === chromium) {
+        let intercepted = false
+        await page.route(probe, route => { intercepted = true; return route.abort() })
+        const failed = page.waitForEvent('requestfailed', { predicate: req => req.url() === probe, timeout: 5000 })
+        await page.evaluate(src => {
+          const script = document.createElement('script')
+          script.src = src
+          document.head.append(script)
+        }, probe)
+        assert.equal((await failed).failure()?.errorText, 'csp')
+        assert.equal(intercepted, false, 'The script reached the network interceptor')
+      }
       await page.locator('a.brand').click()
       assert.equal(new URL(page.url()).pathname, path)
       if (process.env.SPOKEN_CAPTURE) await page.screenshot({path:process.env.SPOKEN_CAPTURE + engine.name() + width + '-initial.png',fullPage:true})
@@ -74,6 +86,22 @@ try {
       await page.goto(origin + '/spoken-token/#calculator', {waitUntil:'commit'})
       await page.locator('#calculator').waitFor({timeout:5000})
       assert.equal(new URL(page.url()).hash,'#calculator')
+      await page.waitForLoadState('load')
+      for (const req of unexpected) {
+        // Chromium reports a request event even when the document policy
+        // blocks a script before the network. Pending requests, DNS errors,
+        // successful responses and every non-GET must still fail.
+        const url = new URL(req.url())
+        const injected = publicRoot
+          ? url.origin === 'https://static.cloudflareinsights.com' && url.pathname === '/beacon.min.js'
+          : req.url() === probe
+        if (injected && req.method() === 'GET' && req.resourceType() === 'script' &&
+            req.failure()?.errorText === 'csp') {
+          console.log('Content Security Policy blocked the injected script before fetch')
+          continue
+        }
+        errors.push(`Unexpected ${req.method()} ${req.resourceType()} ${url.origin}/${url.pathname.split('/')[1]}`)
+      }
       assert.deepEqual(errors,[])
       if (process.env.SPOKEN_CAPTURE) await page.screenshot({path:process.env.SPOKEN_CAPTURE + engine.name() + width + '.png',fullPage:true})
       console.log(engine.name(),width,origin,'passed')
