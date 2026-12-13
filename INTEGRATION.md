@@ -6,7 +6,7 @@ How to integrate CANARY spoken-word verification into your systems.
 
 CANARY provides bidirectional, spoken verification using shared
 secrets and spoken words. Both parties on a call independently derive the same
-pair of words from a shared seed — one word per role. Cloning a voice does not
+pair of phrases from a shared seed. Each person has a speaking role. Cloning a voice does not
 help derive the correct word. A phrase can be relayed or replayed. A match alone cannot authorise an account change or a payment.
 
 This guide covers seed establishment patterns and call centre integration for
@@ -64,7 +64,7 @@ const session = createSession({
   namespace: 'aviva',
   roles: ['caller', 'agent'],
   myRole: 'agent',
-  preset: 'call',
+  preset: 'call-v2',
   theirIdentity: customerId,
 })
 ```
@@ -138,9 +138,14 @@ const session = createSession({
   roles: ['requester', 'provider'],
   myRole: 'provider',
   preset: 'handoff',
-  counter: taskId,
+  counter: 1, // unique uint32 stage number for this fresh task seed
+  encoding: { format: 'words', count: 2 },
 })
 ```
+
+Use `verifyOnce` and one shared, durable store for the stage. A fixed counter
+alone permits indefinite replay. See the [SQLite example](https://github.com/forgesworn/canary-kit/blob/main/examples/06-one-use-handoff.ts).
+Keep the application's existing profile when interoperating with older peers.
 
 #### Task secret clarification
 
@@ -178,51 +183,22 @@ const session = createSession({
 └─────────────┘     └──────────────┘     └──────────────────┘
 ```
 
-### Agent UX
+### A two-way call
 
-The agent's screen shows:
-- **Expect to hear:** the caller's current word (derived from `theirToken()`)
-- **Your word:** the agent's current word (derived from `myToken()`)
-- Countdown bar showing time until rotation
-- Verification status: green tick (valid), red cross (invalid), amber alert (duress)
+1. Provision the shared seed outside the call. Agree distinct roles and
+   an identical namespace and profile. Use `call-v2` for a new two-word
+   integration. Keep `call` for existing peers that require one word.
+2. Show only what the local person should say. Let each listener check
+   the entire phrase they actually heard. Never prompt a speaker with the
+   expected answer. Limit attempts and stop on a mismatch.
+3. For a private signal set the speaker's `myIdentity` to the same label
+   as the listener's `theirIdentity`. Practise a response plan separately.
+   A listener may get `duress` from `verify`. A coercer could notice the
+   response. Avoid exposing the signal on shared displays or in logs.
 
-On verification:
-1. Agent asks: "What's your verification word?"
-2. Customer speaks their word
-3. Agent types it into the system → `session.verify(spoken)`
-4. System shows result (green/red/amber)
-5. Agent reads their word aloud for the customer to verify
-
-### Customer UX
-
-The customer's app shows:
-- **Your word:** the word to speak to the agent
-- **Expect to hear:** the word the agent should speak back
-- Countdown bar showing rotation timer
-- Tap to reveal (hidden by default for shoulder-surfing protection)
-
-### Duress Handling
-
-When duress is detected (caller speaks their duress word instead of their
-verification word), the agent's system:
-
-1. **Shows normal "verified" to the agent** — maintaining plausible deniability
-2. **Silently triggers the duress protocol** — security team alert, call recording flagged
-3. **Logs the event** for compliance and investigation
-
-The caller never reveals they are under coercion. The attacker sees a normal
-verification succeed and has no way to know the duress path was triggered.
-
-```typescript
-const result = session.verify(spokenWord)
-
-if (result.status === 'duress') {
-  // Show normal success to the agent (deniability)
-  showVerified()
-  // Silently alert security team
-  triggerDuressProtocol(result.identities)
-}
-```
+The [executable call example](https://github.com/forgesworn/canary-kit/blob/main/examples/01-phone-verification.ts)
+checks both directions. It does not dispatch an alert. With 30-second
+rotation and ±1 interval, allow up to 90 seconds of replay.
 
 ## Security Considerations
 
@@ -253,12 +229,12 @@ if (result.status === 'duress') {
 
 | Threat | Mitigated? | How |
 |--------|-----------|-----|
-| Voice cloning (deepfake) | Yes | Token derived from secret, not voice |
+| Voice cloning | Partial | Voice alone does not derive the secret. A current phrase may still be available |
 | Eavesdropping | Partially | Tokens rotate; old tokens are useless |
 | Stolen device | Partially | Seed in secure storage behind biometrics/PIN |
 | Compromised master key | No | Requires HSM + procedural controls |
-| Social engineering | Yes | Bidirectional — attacker must know the secret |
-| Coercion / duress | Yes | Distinct duress token triggers silent alert |
+| Social engineering | No | A live intermediary may relay both phrases |
+| Coercion / duress | Partial | A configured signal needs a separate private response |
 
 ## Audit Logging Guidance
 
@@ -351,173 +327,23 @@ A duress alert has fired. Before standing down, follow this checklist.
 
 ---
 
-## Regulatory Considerations
+## Institutional use
 
-The deployment patterns above align with specific regulatory frameworks. This
-section summarises the alignment; see [REGULATORY.md](REGULATORY.md) for the
-full analysis including gap assessments.
+Independent review is pending. Read the [assessment scope](INTEGRATIONS.md#independent-review)
+before considering deployment. Treat [REGULATORY.md](REGULATORY.md) as historical
+background. Obtain up-to-date advice for the actual service and jurisdiction.
 
-### FCA Strong Customer Authentication (UK)
+A phrase match gives one result derived from one secret. Device storage by
+itself does not supply another independently verified factor. See
+[Article 9 of the FCA technical standards](https://handbook.fca.org.uk/technical-standards/s140c1225).
+Manually exchanged phrases can be relayed, as discussed for manually entered
+authenticator outputs in [NIST SP 800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html#phishing).
 
-Pattern 1 (App-Derived Seed) provides two SCA factors for voice-channel payment
-authorisation:
-
-- **Knowledge factor** — the shared seed, known only to the customer and institution
-- **Possession factor** — the seed stored in device secure storage (Keychain / KeyStore) behind biometrics or PIN
-
-CANARY tokens rotate on a time-based counter (P4: Replay Resistance). For
-transaction-specific dynamic linking (required by FCA for remote electronic
-payments), construct the session namespace or counter from transaction parameters.
-
-#### Full FCA SCA implementation
-
-```typescript
-import { createSession, deriveSeed, generateSeed } from 'canary-kit/session'
-```
-
-**Step 1: Server-side seed derivation (backend, runs once per customer)**
-
-```typescript
-// The master key lives in an HSM — never in application code
-// deriveSeed uses HMAC-SHA256 with null-byte-separated components
-const customerSeed = deriveSeed(
-  hsmMasterKey,           // Uint8Array from HSM (min 16 bytes)
-  customerId,             // e.g. 'CUST-2026-00491'
-  seedVersion.toString(), // increment to rotate without re-enrolment
-)
-// Deliver customerSeed to the customer's app over TLS during login
-// Store in iOS Keychain / Android KeyStore (possession factor)
-```
-
-**Step 2: Standard call verification (agent side)**
-
-```typescript
-// Agent's desktop app — seed was derived from the same master_key + customer_id
-const session = createSession({
-  secret: customerSeed,
-  namespace: 'aviva',
-  roles: ['caller', 'agent'],
-  myRole: 'agent',
-  preset: 'call',          // 30-second rotation, 1 word, ±1 tolerance
-  theirIdentity: customerId,
-})
-
-// Agent asks: "What's your verification word?"
-// Customer speaks their word from the app
-const result = session.verify(spokenWord)
-
-switch (result.status) {
-  case 'valid':
-    // Customer identity confirmed — two SCA factors satisfied:
-    //   Knowledge: customer knows the seed (derives the correct word)
-    //   Possession: seed stored on their device behind biometrics
-    const agentWord = session.myToken()
-    // Agent reads aloud: "Your confirmation word is: [agentWord]"
-    // Customer verifies on their app — bidirectional authentication
-    break
-
-  case 'duress':
-    // Customer spoke their duress word — they are under coercion
-    showVerified()                        // maintain plausible deniability
-    triggerDuressProtocol(result.identities) // silent security alert
-    break
-
-  case 'invalid':
-    // Word does not match — escalate to manual identity checks
-    escalateToSecurity()
-    break
-}
-```
-
-**Step 3: Transaction-specific dynamic linking (FCA requirement)**
-
-FCA SCA requires authentication codes to be dynamically linked to the specific
-transaction amount and payee for remote electronic payments. Encode transaction
-parameters into the session namespace:
-
-```typescript
-// Payment: £1,250.00 to payee 'ACME-CORP'
-const paymentSession = createSession({
-  secret: customerSeed,
-  namespace: `aviva:payment:ACME-CORP:125000`, // payee + amount in pence
-  roles: ['caller', 'agent'],
-  myRole: 'agent',
-  preset: 'call',
-  theirIdentity: customerId,
-})
-
-// This session produces different words from the standard session —
-// the token is cryptographically bound to the transaction parameters.
-// Changing the amount or payee produces a different word.
-const paymentWord = paymentSession.myToken()
-```
-
-**Step 4: Customer-side implementation (mobile app)**
-
-```typescript
-// Customer's app — same seed, same namespace, opposite role
-const customerSession = createSession({
-  secret: customerSeed,       // retrieved from Keychain/KeyStore
-  namespace: 'aviva',
-  roles: ['caller', 'agent'],
-  myRole: 'caller',           // customer is the caller
-  preset: 'call',
-  theirIdentity: 'aviva-agent',
-})
-
-// App displays:
-//   "Your word: [customerSession.myToken()]"     — speak this to the agent
-//   "Expect to hear: [customerSession.theirToken()]" — agent should say this
-//   Countdown bar showing seconds until rotation
-```
-
-**Replacing SMS OTP with CANARY**
-
-| Property | SMS OTP | CANARY |
-|----------|---------|--------|
-| Factor type | Possession only (SIM) | Knowledge + Possession |
-| Phishing resistance | None (code can be relayed) | High (HMAC-derived, no transmittable code) |
-| Offline capable | No (requires SMS delivery) | Yes (derived locally after initial sync) |
-| Bidirectional | No (institution never proves identity) | Yes (mutual verification) |
-| Coercion resistance | None | Duress word triggers silent alert |
-| SIM-swap vulnerability | Critical | None (seed in device secure storage) |
-| Dynamic linking | Separate mechanism needed | Built into namespace construction |
-
-### RBI Digital Payment Authentication (India)
-
-Pattern 1 satisfies the RBI's two-factor authentication requirement for digital
-payment transactions (effective 1 April 2026). The CANARY token serves as a
-dynamic factor — unique per time window, computed locally, and not transmitted
-over SMS.
-
-For voice-channel payment authorisation, CANARY replaces SMS OTP with a spoken
-dynamic factor that does not require the customer to read digits aloud — reducing
-interception and shoulder-surfing risk.
-
-### UAE TDRA SMS-OTP Phase-Out
-
-CBUAE Circular 3057 discontinues SMS and email OTP for financial transactions
-(effective 31 March 2026). Pattern 1 provides a direct replacement:
-
-- No SMS dependency — seeds are derived server-side and delivered over TLS during app login
-- Offline derivation — tokens computed locally after initial sync
-- Phishing resistance — tokens are HMAC-derived from a secret unavailable to phishing sites
-
-Pattern 3 (SMS/Email OTP Bootstrap) should be treated as a transitional step to
-Pattern 1, not as a long-term authentication mechanism in UAE-regulated contexts.
-
-### EU AI Act Article 50 (Deepfake Transparency)
-
-CANARY is complementary to Article 50 obligations (effective 2 August 2026).
-Article 50 requires labelling of AI-generated content. CANARY verifies caller
-identity at the point of interaction — a different concern. Organisations
-deploying both achieve defence-in-depth:
-
-- The AI system labels synthetic outputs (Article 50 compliance)
-- CANARY verifies the human on the call is authenticated (caller integrity)
-
-"Labelling tells you the content was AI-generated. CANARY tells you the person
-on the phone is who they claim to be."
+Keep transaction authorisation in a separately assessed flow. Changing a
+namespace alone does not show a customer transaction details, capture their
+approval or guarantee a different short output. Do not use a spoken phrase
+alone to approve payments, recovery or account changes. The SDK cannot
+detect AI-generated audio or determine whether someone is acting freely.
 
 ## Cold-Call Verification (Signet)
 
@@ -599,42 +425,6 @@ Cold-call verification and CANARY are complementary:
 For institutions: deploy `.well-known/signet.json` for cold-call verification,
 and Pattern 1 (App-Derived Seed) for enrolled customers. Both use spoken-token
 HMAC-SHA256 derivation under the hood.
-
-## Example: Insurance Phone Verification
-
-End-to-end walkthrough using Aviva as the example:
-
-```typescript
-import { createSession } from 'canary-kit/session'
-
-// Agent's system — seed was derived from master_key + customer_id
-const agentSession = createSession({
-  secret: customerSeed,
-  namespace: 'aviva',
-  roles: ['caller', 'agent'],
-  myRole: 'agent',
-  preset: 'call',
-  theirIdentity: customerId,
-})
-
-// 1. Agent asks: "What's your verification word?"
-// 2. Customer speaks their word
-const result = agentSession.verify(spokenWord)
-
-if (result.status === 'valid') {
-  // ✓ Customer identity confirmed
-  // 3. Agent speaks their word for the customer to verify
-  const agentWord = agentSession.myToken()
-  // Agent reads aloud: "Your confirmation word is: choose"
-} else if (result.status === 'duress') {
-  // ⚠ Customer is under coercion — silent alert
-  showVerified() // maintain deniability
-  triggerDuressProtocol(result.identities)
-} else {
-  // ✗ Verification failed — escalate
-  escalateToSecurity()
-}
-```
 
 ## Beacon Privacy: Timing Correlation
 

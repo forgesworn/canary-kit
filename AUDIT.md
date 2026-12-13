@@ -1,5 +1,7 @@
 # CANARY Security Audit Report
 
+> Historical automated review of v1. Independent assessment of the current SDKs is [pending](INTEGRATIONS.md#independent-review).
+
 **Version:** 1.0
 **Date:** 2026-03-06
 **Auditor:** Automated adversarial review (Claude Opus 4.6)

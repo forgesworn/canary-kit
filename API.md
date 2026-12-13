@@ -51,7 +51,10 @@ response to a signal. No alert is sent automatically.
 ### Single-use handoffs
 
 A fixed counter alone has no expiry. Set a unique uint32 counter, zero
-tolerance and fixed rotation. `verifyOnce` calls your store with an opaque
+tolerance and fixed rotation. A phrase matching the verifier’s own normal
+phrase is ambiguous and cannot consume the handoff. Arrange a fresh event
+through the authenticated task channel if both roles have the same words.
+`verifyOnce` calls your store with an opaque
 event key scoped to secret, namespace, speaking role and counter. Return
 true only after an atomic insert succeeds. Return false for a duplicate.
 Throw for a storage error. Share the durable store across workers and retain

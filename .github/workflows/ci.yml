@@ -26,6 +26,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run typecheck:local
       - run: npm run build
+      - run: npx tsc --ignoreConfig --noEmit --skipLibCheck --module Node16 --target es2022 --strict --types node examples/*.ts
+      - run: node tools/test-examples.mjs
       - run: npm run build:app
       - run: npx vitest run --coverage
       - run: npx playwright install --with-deps chromium webkit

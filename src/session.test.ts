@@ -580,6 +580,16 @@ describe('explicit call profiles and single-use verification', () => {
     expect(() => createSession({ ...caller, theirIdentity: '  ' })).toThrow(/identity/i)
     expect(() => createSession({ ...agent, myIdentity: 'a\0b' })).toThrow(/identity/i)
   })
+  it('does not spend a handoff when both speakers have the same phrase', async () => {
+    const receiver = createSession({
+      ...agent, preset: 'handoff', counter: 1, theirIdentity: undefined,
+      encoding: { format: 'words', wordlist: Array(2048).fill('same') },
+    })
+    let writes = 0
+    const result = await receiver.verifyOnce(' SAME ', () => { writes++; return true })
+    expect(result.status).toBe('invalid')
+    expect(writes).toBe(0)
+  })
   it('requires atomic consumption across sessions, including concurrent checks', async () => {
     const profile = { preset:'handoff', counter:42 } as const
     const a = createSession({ ...caller, ...profile })
