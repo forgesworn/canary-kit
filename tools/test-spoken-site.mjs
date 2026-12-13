@@ -26,10 +26,13 @@ try {
       page.on('request',req => {
         if (new URL(req.url()).origin !== origin || req.method() !== 'GET') errors.push('Unexpected request')
       })
-      const response = await page.goto(origin + '/spoken-token/')
+      const path = '/spoken-token/index.html'
+      const response = await page.goto(origin + path)
       assert.equal(response.status(),200)
       await page.locator('#sample-a').filter({hasText:'inject micron'}).waitFor({timeout:5000})
       assert.equal(await page.locator('#sample-b').textContent(),'steak beef')
+      await page.locator('a.brand').click()
+      assert.equal(new URL(page.url()).pathname, path)
       if (process.env.SPOKEN_CAPTURE) await page.screenshot({path:process.env.SPOKEN_CAPTURE + engine.name() + width + '-initial.png',fullPage:true})
       await page.getByRole('button',{name:'Next interval'}).click()
       assert.notEqual(await page.locator('#sample-a').textContent(),'inject micron')
@@ -53,6 +56,17 @@ try {
       assert.equal(await value('bits'),'33.0')
       assert.equal(await value('window'),'30 seconds')
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true)
+      // Some hosts serve the main app shell for a directory URL. Follow
+      // its recovery path and make sure a calculator fragment survives.
+      if (outDir) {
+        await page.route(origin + '/spoken-token/', async route => {
+          const response = await page.request.get(origin + '/index.html')
+          await route.fulfill({response})
+        })
+      }
+      await page.goto(origin + '/spoken-token/#calculator', {waitUntil:'commit'})
+      await page.locator('#calculator').waitFor({timeout:5000})
+      assert.equal(new URL(page.url()).hash,'#calculator')
       assert.deepEqual(errors,[])
       if (process.env.SPOKEN_CAPTURE) await page.screenshot({path:process.env.SPOKEN_CAPTURE + engine.name() + width + '.png',fullPage:true})
       console.log(engine.name(),width,origin,'passed')

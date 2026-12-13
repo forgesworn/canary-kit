@@ -15,7 +15,7 @@
 
 **[Signet Vouch — private call checks](https://vouch.mysignet.app/)**
 
-Open `/spoken-token/` on the interactive demo site to try the [two-way example and risk calculator](app/spoken-token/).
+Open `/spoken-token/index.html` on the interactive demo site to try the [two-way example and risk calculator](app/spoken-token/).
 
 **[Interactive Demo](https://canary.trotters.cc/)** · [Protocol Spec](CANARY.md) · [Nostr Binding](NIP-CANARY.md) · [Integration Guide](INTEGRATION.md) · [Groups Protocol](GROUPS.md) · [Nostr Transport](NIP-XX.md) · [Threat Model](THREAT-MODEL.md) · [Regulatory](REGULATORY.md)
 
