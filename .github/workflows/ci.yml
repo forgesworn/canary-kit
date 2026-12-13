@@ -29,6 +29,10 @@ jobs:
       - run: npm run build:app
       - run: npx vitest run --coverage
       - run: npx playwright install --with-deps chromium webkit
+      - name: Check the public protocol examples and calculator
+        run: |
+          npx tsc -p app/spoken-token --noEmit
+          node tools/test-spoken-site.mjs
       - name: Exercise the standalone Vouch file and offline unlock
         run: npm run build:local && npm run test:local
       - name: Build Vouch web fixtures

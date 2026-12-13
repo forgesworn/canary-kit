@@ -33,6 +33,12 @@ export default defineConfig({
   },
 
   build: {
+    rolldownOptions: {
+      input: {
+        canary: resolve(__dirname, 'app/index.html'),
+        protocol: resolve(__dirname, 'app/spoken-token/index.html'),
+      },
+    },
     // Output into docs/ so GitHub Pages can serve it from the repo root
     outDir: resolve(__dirname, 'docs'),
 
