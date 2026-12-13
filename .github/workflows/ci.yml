@@ -35,6 +35,11 @@ jobs:
         run: |
           npx tsc -p app/spoken-token --noEmit
           node tools/test-spoken-site.mjs
+      - name: Test live protocol checks from a manually selected branch without deploying
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        env:
+          SPOKEN_CHROMIUM_ONLY: '1'
+        run: SPOKEN_SITE_URL="$(node -p 'require("./package.json").homepage')" node tools/test-spoken-site.mjs
       - name: Exercise the standalone Vouch file and offline unlock
         run: npm run build:local && npm run test:local
       - name: Build Vouch web fixtures
