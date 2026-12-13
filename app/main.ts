@@ -668,7 +668,7 @@ function buildShell(): void {
     <div class="layout" id="groups-view">
       <aside class="sidebar" id="sidebar"></aside>
 
-      <main class="content" id="content">
+      <main class="content" id="content" tabindex="-1">
         <div id="welcome-container"></div>
         <div id="duress-alert-banner" hidden></div>
         <div id="hero-container"></div>
@@ -735,8 +735,14 @@ function wireSidebarToggle(): void {
   }, { signal })
   overlay.addEventListener('click', () => { setOpen(false); groupsTab()?.focus() }, { signal })
   sidebar.addEventListener('click', e => {
-    if ((e.target as Element).closest('button')) setOpen(false)
-    if ((e.target as Element).closest('[data-group-id]')) window.scrollTo(0, 0)
+    const target = (e.target as Element).closest('button, [data-group-id]')
+    if (!target) return
+    setOpen(false)
+    if (target.hasAttribute('data-group-id')) {
+      window.scrollTo(0, 0)
+      // Focus the persistent main landmark after the group heading has updated.
+      requestAnimationFrame(() => content.focus({ preventScroll: true }))
+    }
   }, { signal })
   document.getElementById('app')!.addEventListener('keydown', e => {
     if (e.key === 'Escape' && sidebar.classList.contains('sidebar--open')) {
@@ -788,6 +794,9 @@ function render(): void {
 
     const hero = document.getElementById('hero-container')
     if (hero) renderHero(hero)
+    const content = document.getElementById('content')
+    if (hero?.querySelector('#group-title')) content?.setAttribute('aria-labelledby', 'group-title')
+    else content?.removeAttribute('aria-labelledby')
 
     const verify = document.getElementById('verify-container')
     if (verify) renderVerify(verify)

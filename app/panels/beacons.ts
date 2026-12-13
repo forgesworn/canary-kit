@@ -160,7 +160,8 @@ function refreshLocationControls(container: HTMLElement): void {
   toggle.classList.toggle('btn--primary', watching)
   note.hidden = !watching
   const destination = locationWatch && groups[locationWatch.groupId]?.name
-  note.textContent = watching ? `Location updates enabled for ${destination || 'another group'}.` : ''
+  const status = watching ? `Location updates enabled for ${destination || 'another group'}.` : ''
+  if (note.textContent !== status) note.textContent = status
   const checkInNotice = document.getElementById('checkin-notice')
   if (checkInNotice) checkInNotice.textContent = checkInLocationNotice()
   for (const btn of container.querySelectorAll<HTMLButtonElement>('[data-beacon-precision]')) {
@@ -372,8 +373,15 @@ function stopBeaconWatch(): void {
   locationWatch = null
   navigator.geolocation.clearWatch(id)
   refreshWatchStatus()
-  const { identity } = getState()
-  if (identity?.pubkey && activeBeaconGroupId === groupId) {
+  const { identity, groups } = getState()
+  if (!identity?.pubkey) return
+  const saved = groups[groupId]?.lastPositions
+  if (saved?.[identity.pubkey]) {
+    const lastPositions = { ...saved }
+    delete lastPositions[identity.pubkey]
+    updateGroup(groupId, { lastPositions })
+  }
+  if (activeBeaconGroupId === groupId) {
     delete positions[identity.pubkey]
     delete encryptedPayloads[identity.pubkey]
     if (markers[identity.pubkey]) {

@@ -5,6 +5,17 @@ import { getPublicKey } from 'nostr-tools/pure'
 
 // ── Login flows ──────────────────────────────────────────────
 
+/** Exercise the actual group navigation, including the collapsed phone drawer. */
+export async function expectGroupNavigation(page: Page): Promise<void> {
+  const groups = page.locator('[data-view="groups"]')
+  await expect(groups).toBeVisible({ timeout: 10_000 })
+  const collapsed = await groups.getAttribute('aria-expanded') === 'false'
+  if (collapsed) await groups.click()
+  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#create-group-btn')).toBeInViewport()
+  if (collapsed) await page.keyboard.press('Escape')
+}
+
 /** Login as offline user with the given display name. */
 export async function loginOffline(page: Page, name: string): Promise<void> {
   await page.fill('#offline-name', name)
