@@ -1,6 +1,6 @@
 # canary-kit — Full API Reference
 
-> Deepfake-proof spoken-word identity verification. Open protocol, minimal dependencies.
+> Spoken verification with shared secrets. Open protocol, minimal dependencies.
 
 Minimal dependencies. ESM-only. TypeScript native.
 
@@ -171,12 +171,12 @@ interface GroupPreset {
 // ── Session (two-party directional verification) ──────────────────────────────
 
 /** Named session preset identifier. */
-type SessionPresetName = 'call' | 'handoff'
+type SessionPresetName = 'call' | 'call-v2' | 'handoff'
 
 /** A session preset for directional two-party verification. */
 interface SessionPreset {
   wordCount: number
-  rotationSeconds: number              // 0 = fixed counter (single-use)
+  rotationSeconds: number              // 0 = fixed counter (verifyOnce requires atomic storage)
   tolerance: number
   directional: boolean
   description: string
@@ -191,15 +191,18 @@ interface SessionConfig {
   rotationSeconds?: number            // Default: 30
   encoding?: TokenEncoding
   tolerance?: number                  // Default: from preset or 0
+  myIdentity?: string
   theirIdentity?: string              // Their identity string for duress detection
   preset?: SessionPresetName
-  counter?: number                    // Fixed counter for single-use mode (rotationSeconds=0)
+  counter?: number                    // Fixed counter for fixed mode (rotationSeconds=0)
 }
 
 /** A role-aware, time-managed session for two-party verification. */
 interface Session {
   counter(nowSec?: number): number
   myToken(nowSec?: number): string
+  myDuressToken(nowSec?: number): string
+  verifyOnce(spoken: string, consume: (key: string) => boolean | Promise<boolean>): Promise<TokenVerifyResult>
   theirToken(nowSec?: number): string
   verify(spoken: string, nowSec?: number): TokenVerifyResult
   pair(nowSec?: number): DirectionalPair
@@ -975,7 +978,7 @@ const callerSession = createSession({
   theirIdentity: 'customer-123',  // for duress detection
 })
 
-// Physical handoff (single-use)
+// Physical handoff (stateless unless using verifyOnce with atomic storage)
 const handoffSession = createSession({
   secret: taskSecret,
   namespace: 'dispatch',
@@ -1342,8 +1345,9 @@ Used with `createSession({ preset: '...' })`.
 
 | Preset | Words | Rotation | Tolerance | Directional | Use case |
 |---|---|---|---|---|---|
-| `call` | 1 | 30 seconds | 1 | Yes | Phone verification for insurance, banking, and call centres. Deepfake-proof — cloning a voice does not help derive the current word. |
-| `handoff` | 1 | single-use | 0 | Yes | Physical handoff for rideshare, delivery, and task completion. Counter is the task/event ID — no time dependency. |
+| `call` | 1 | 30 seconds | 1 | Yes | Phone verification for insurance, banking, and call centres. A current phrase can be relayed. |
+| `call-v2` | 2 | 30 seconds | 1 | Yes | Two-word call check. Limit attempts. Up to 90 seconds of replay. |
+| `handoff` | 1 | fixed | 0 | Yes | Physical handoff for rideshare, delivery, and task completion. Counter is the task/event ID — no time dependency. |
 
 ---
 
@@ -1545,7 +1549,7 @@ import { encodeToken } from 'canary-kit/encoding'
 const secret = crypto.getRandomValues(new Uint8Array(32))
 
 // TROTT ride handshake: driver proves to rider they are the right driver
-const rideId = 42_001  // use ride ID as counter for single-use
+const rideId = 42_001  // use ride ID as fixed counter
 const driverToken = deriveToken(secret, 'trott:driver', rideId, { format: 'words', count: 1 })
 const riderToken  = deriveToken(secret, 'trott:rider',  rideId, { format: 'words', count: 1 })
 

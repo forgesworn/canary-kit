@@ -2135,7 +2135,7 @@ function showLoginScreen(): void {
   app.innerHTML = `
     <div class="lock-screen">
       <h1 class="lock-screen__brand">CANARY</h1>
-      <p class="lock-screen__hint">${inviteContext ? 'Secure group invitation' : 'Deepfake-proof identity verification'}</p>
+      <p class="lock-screen__hint">${inviteContext ? 'Secure group invitation' : 'Check a shared phrase on a call'}</p>
 
       <div class="login-panel">
         ${inviteContext ? `

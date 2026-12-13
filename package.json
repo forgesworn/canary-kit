@@ -1,7 +1,7 @@
 {
   "name": "canary-kit",
   "version": "2.13.0",
-  "description": "Deepfake-proof identity verification. Open protocol, minimal dependencies.",
+  "description": "Verify someone you know, even when you can’t trust their voice. Open protocol for shared-secret call checks.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -60,7 +60,8 @@
     "REGULATORY.md",
     "SECURITY.md",
     "llms.txt",
-    "llms-full.txt"
+    "llms-full.txt",
+    "conformance/"
   ],
   "scripts": {
     "build": "tsc",
@@ -133,9 +134,12 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@forgesworn/qr": "0.2.0",
+    "@forgesworn/shamir-words": "^1.0.2",
     "@noble/curves": "^2.0.1",
     "@noble/hashes": "^2.0.1",
     "@playwright/test": "^1.58.2",
+    "@scure/bip32": "^2.0.1",
+    "@scure/bip39": "^2.0.1",
     "@types/node": "^25.6.0",
     "@types/ws": "^8.18.1",
     "@vitest/coverage-v8": "^5.0.0",
@@ -143,6 +147,7 @@
     "geohash-kit": "^1.5.1",
     "jsqr": "1.4.0",
     "maplibre-gl": "^6.7.0",
+    "nostr-attestations": "3.0.1",
     "nostr-tools": "^2.23.3",
     "serve": "^14.2.6",
     "signet-login": "^0.24.0",
@@ -154,12 +159,8 @@
     "ws": "^8.19.0"
   },
   "dependencies": {
-    "@forgesworn/shamir-words": "^1.0.2",
-    "@scure/bip32": "^2.0.1",
-    "@scure/bip39": "^2.0.1",
-    "nostr-attestations": "3.0.1",
     "nsec-tree": "^1.4.0",
-    "spoken-token": "^2.1.0"
+    "spoken-token": "^2.2.0"
   },
   "funding": {
     "type": "lightning",
