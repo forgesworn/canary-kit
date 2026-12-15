@@ -122,7 +122,7 @@ test.describe('Invite flow (offline)', () => {
 
     // Navigate to the invite URL
     const hash = new URL(inviteUrl).hash
-    await pageB.goto(`/${hash}`)
+    await pageB.goto(`/app/${hash}`)
     await pageB.waitForSelector('#binary-join-modal[open]', { timeout: 5000 })
 
     // Enter wrong confirmation words
@@ -145,7 +145,7 @@ test.describe('Invite flow (offline)', () => {
 
     // Second accept with same invite should be rejected
     const hash = new URL(inviteUrl).hash
-    await pageB.goto(`/${hash}`)
+    await pageB.goto(`/app/${hash}`)
     await pageB.waitForSelector('#binary-join-modal[open]', { timeout: 5000 })
     await pageB.fill('#binary-join-confirm', confirmCode)
     await pageB.click('#binary-join-accept')

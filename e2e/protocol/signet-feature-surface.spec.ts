@@ -1,5 +1,6 @@
 // e2e/protocol/signet-feature-surface.spec.ts — Canary's Signet conformance surface
 import { test, expect } from '../fixtures.js'
+import { expectGroupNavigation } from '../helpers.js'
 
 const TEST_NSEC = 'nsec1vuhg9nandn0kas2w9uuvztwyla2fp7enfzz0emt6ly4gs6p5q3mqc6c6w5'
 
@@ -51,7 +52,7 @@ test.describe('Signet feature surface', () => {
     await dialog.locator('#signet-login-nsec-input').fill(TEST_NSEC)
     await dialog.locator('button[data-action="connect"]').click()
 
-    await expect(page.locator('#sidebar')).toBeVisible({ timeout: 10_000 })
+    await expectGroupNavigation(page)
 
     const signetKeys = await page.evaluate(() =>
       Object.keys(localStorage)

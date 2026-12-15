@@ -547,3 +547,67 @@ describe('createSession — numeric validation', () => {
     expect(() => createSession({ ...base, tolerance: 10 })).not.toThrow()
   })
 })
+
+describe('explicit call profiles and single-use verification', () => {
+  const shared = { secret: MASTER_KEY, namespace: 'aviva', roles: ['caller', 'agent'] as [string,string] }
+  const caller = { ...shared, myRole: 'caller', myIdentity: 'alice', theirIdentity: 'bob' }
+  const agent = { ...shared, myRole: 'agent', myIdentity: 'bob', theirIdentity: 'alice' }
+  it.each(['family', 'unknown', '', 'constructor', '__proto__'])('refuses unsupported session preset %s', preset => {
+    expect(() => createSession({ ...agent, preset: preset as SessionPresetName })).toThrow(/preset/i)
+  })
+  it('keeps the original pair and legacy duress profile', () => {
+    const a = createSession({ ...caller, preset: 'call' })
+    const b = createSession({ ...agent, preset: 'call' })
+    expect(a.pair(0)).toEqual({ caller: 'inject', agent: 'steak' })
+    expect(a.myDuressToken(0)).toBe(deriveDuressToken(MASTER_KEY, 'pair:aviva:caller', 'alice', 0, undefined, 1))
+    expect(b.verify(a.myDuressToken(0), 0)).toEqual({status:'duress', identities:['alice']})
+  })
+  it('checks both directions, drift, normalisation, ambiguity and identity', () => {
+    const a = createSession({ ...caller, preset: 'call-v2' })
+    const b = createSession({ ...agent, preset: 'call-v2' })
+    expect(a.myToken(30).split(' ')).toHaveLength(2)
+    expect(b.verify(a.myToken(30).toUpperCase(), 60).status).toBe('valid')
+    expect(b.verify(a.myToken(30), 90).status).toBe('invalid')
+    expect(b.verify(b.myToken(30), 30).status).toBe('invalid')
+    for (const t of [0, 30, 60, 90, 120]) {
+      expect(b.verify(a.myDuressToken(t), t+30)).toEqual({ status: 'duress', identities: ['alice'] })
+      expect(a.verify(b.myDuressToken(t+30), t)).toEqual({ status: 'duress', identities: ['bob'] })
+    }
+    const ambiguous = createSession({ ...caller, preset:'call-v2', theirIdentity:undefined,
+      encoding:{format:'words', wordlist:Array(2048).fill('same')} })
+    expect(ambiguous.verify('same', 0).status).toBe('invalid')
+    expect(() => createSession({ ...caller, myIdentity: undefined }).myDuressToken(0)).toThrow(/myIdentity/)
+    expect(() => createSession({ ...caller, theirIdentity: '  ' })).toThrow(/identity/i)
+    expect(() => createSession({ ...agent, myIdentity: 'a\0b' })).toThrow(/identity/i)
+  })
+  it('does not spend a handoff when both speakers have the same phrase', async () => {
+    const receiver = createSession({
+      ...agent, preset: 'handoff', counter: 1, theirIdentity: undefined,
+      encoding: { format: 'words', wordlist: Array(2048).fill('same') },
+    })
+    let writes = 0
+    const result = await receiver.verifyOnce(' SAME ', () => { writes++; return true })
+    expect(result.status).toBe('invalid')
+    expect(writes).toBe(0)
+  })
+  it('requires atomic consumption across sessions, including concurrent checks', async () => {
+    const profile = { preset:'handoff', counter:42 } as const
+    const a = createSession({ ...caller, ...profile })
+    const b = () => createSession({ ...agent, ...profile })
+    const spent = new Set<string>()
+    const consume = async (key: string) => {
+      if (spent.has(key)) return false
+      spent.add(key)
+      return true
+    }
+    expect((await b().verifyOnce('wrong',consume)).status).toBe('invalid')
+    expect(spent.size).toBe(0)
+    const attempts = await Promise.all([b().verifyOnce(a.myToken(), consume), b().verifyOnce(a.myToken(), consume)])
+    expect(attempts.map(r=>r.status).sort()).toEqual(['invalid','valid'])
+    expect((await a.verifyOnce(b().myDuressToken(), consume)).status).toBe('duress')
+    expect(spent.size).toBe(2)
+    await expect(b().verifyOnce(a.myToken(), () => { throw new Error('offline') })).rejects.toThrow('offline')
+    await expect(createSession(agent).verifyOnce('wrong', consume)).rejects.toThrow(/fixed/)
+    await expect(createSession({...agent,...profile,tolerance:1}).verifyOnce(a.myToken(), consume)).rejects.toThrow(/tolerance/)
+  })
+})

@@ -1,3 +1,27 @@
+## 2.14.2 (2026-12-13)
+
+### Bug Fixes
+
+- require threshold metadata when restoring word shares
+
+
+
+## 2.14.1 (2026-12-13)
+
+### Bug Fixes
+
+- refuse ambiguous handoffs and exercise durable verification examples (#131)
+
+
+
+## 2.14.0 (2026-12-13)
+
+### Features
+
+- add two-word call checks, duress generation and one-use handoffs (#128)
+
+
+
 ## 2.13.0 (2026-11-14)
 
 ### Features

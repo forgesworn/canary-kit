@@ -33,18 +33,18 @@ const counter = getCounter(Math.floor(Date.now() / 1000), group.rotationInterval
 const safeWord = getCurrentWord(group)
 console.log('Verification phrase:', safeWord)
 
-// Each member's duress word is unique to them
+// Each member has an identity label. A short output may match several members.
 const aliceDuress = getCurrentDuressWord(group, alice)
 const bobDuress = getCurrentDuressWord(group, bob)
 console.log("Alice's duress phrase:", aliceDuress)
 console.log("Bob's duress phrase:", bobDuress)
 
 // Verifying the normal word → 'verified'
-const normal = verifyWord(safeWord, group.seed, group.members, counter, group.wordCount)
+const normal = verifyWord(safeWord, group.seed, group.members, counter, group.wordCount, group.tolerance)
 console.log('\nNormal verification:', normal)
 // → { status: 'verified' }
 
 // Verifying Alice's duress word → 'duress' with her pubkey
-const duress = verifyWord(aliceDuress, group.seed, group.members, counter, group.wordCount)
+const duress = verifyWord(aliceDuress, group.seed, group.members, counter, group.wordCount, group.tolerance)
 console.log('Duress detected:', duress)
 // → { status: 'duress', members: ['aaa...'] }

@@ -6,6 +6,48 @@
     { "index": 1000, "word": "innocent" },
     { "index": 2047, "word": "zoo" }
   ],
+  "sessions": [
+    {
+      "id": "S-01",
+      "preset": "call",
+      "namespace": "aviva",
+      "roles": [
+        "caller",
+        "agent"
+      ],
+      "time": 0,
+      "expected": {
+        "caller": {
+          "normal": "inject",
+          "duress": "cupboard"
+        },
+        "agent": {
+          "normal": "steak",
+          "duress": "broccoli"
+        }
+      }
+    },
+    {
+      "id": "S-02",
+      "preset": "call-v2",
+      "namespace": "aviva",
+      "roles": [
+        "caller",
+        "agent"
+      ],
+      "time": 0,
+      "expected": {
+        "caller": {
+          "normal": "inject micron",
+          "duress": "present rifle"
+        },
+        "agent": {
+          "normal": "steak beef",
+          "duress": "envelope month"
+        }
+      }
+    }
+  ],
   "universal": {
     "description": "CANARY-DERIVE and CANARY-DURESS (context-based, universal token API)",
     "inputs": {

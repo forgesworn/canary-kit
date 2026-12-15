@@ -2,8 +2,8 @@
  * Family group — shared rotating safe word.
  *
  * Scenario: A family sets up a group safe word that rotates weekly.
- * Any member can speak the current word to prove they're really who
- * they say they are — useful when a call might be a deepfake.
+ * Every member knows the same word. A match alone cannot identify
+ * the speaker. Limit guesses and allow for relay and replay.
  *
  * Run: npx tsx examples/02-family-group.ts
  */
@@ -37,6 +37,6 @@ console.log('Verify correct word:', result)
 // → { status: 'verified' }
 
 // Wrong word
-const bad = verifyWord('banana', group.seed, group.members, counter)
+const bad = verifyWord('invalid input', group.seed, group.members, counter)
 console.log('Verify wrong word:', bad)
 // → { status: 'failed' }

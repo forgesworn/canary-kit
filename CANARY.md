@@ -473,13 +473,12 @@ A single HMAC-SHA256 output (32 bytes) provides enough material for up to 16 wor
 
 #### PIN Encoding
 
-The first `ceil(digits × 0.415)` bytes are interpreted as a big-endian integer, reduced
-modulo `10^digits`, zero-padded to the requested length:
+Use the Spoken Token v2 PIN byte table. Read the first N bytes as a big-endian
+unsigned integer, take the remainder modulo 10^digits and zero-pad on the left.
 
-```
-value = big_endian_int(token_bytes[0..N])
-pin   = (value mod 10^digits), zero-padded to `digits` characters
-```
+| Digits | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|--------|---|---|---|---|---|---|---|---|---|----|
+| N      | 2 | 2 | 3 | 3 | 3 | 4 | 4 | 5 | 5 | 6  |
 
 ### Token Length and Security
 
@@ -494,66 +493,39 @@ More output = more security, harder to speak:
 
 ### Directional Pair Pattern
 
-A single shared token has an echo problem: the second party to speak could parrot
-the first. CANARY solves this with **directional context strings** — each side
-derives a different token from the same secret.
-
-A directional pair uses a namespace and two role identifiers to construct two
-context strings:
+Both parties compute one token per role using Spoken Token v2. Encode text
+as UTF-8. Each `\0` below denotes one zero byte. Namespace and role labels
+must be non-blank and contain no zero bytes. The two roles must differ.
 
 ```
-context_a = namespace + ":" + role_a
-context_b = namespace + ":" + role_b
+normal = encode(HMAC-SHA256(secret, utf8("pair\0" + namespace + "\0" + role) || counter_be32))
 ```
 
-Each party derives BOTH tokens. Party A speaks their token; Party B verifies it
-against context_a. Then Party B speaks their token; Party A verifies against
-context_b. Neither token can be derived from the other without the shared secret.
-
-#### Example — Insurance Phone Call
-
-```
-caller_word = HMAC-SHA256(secret, utf8("aviva\0caller") || counter_be32)
-agent_word  = HMAC-SHA256(secret, utf8("aviva\0agent")  || counter_be32)
-```
-
-> **Note:** The null byte (`\0`) separator between namespace and role prevents
-> concatenation ambiguity (e.g. namespace `a:b` + role `c` vs namespace `a` +
-> role `b:c`).
-
-1. Agent: "What's your verification word?"
-2. Caller speaks their word — Agent verifies against `aviva\0caller` context ✓
-3. Caller: "And what's mine?"
-4. Agent speaks their word — Caller verifies against `aviva\0agent` context ✓
-
-An eavesdropper hearing "bid" cannot derive "choose". Both parties have
-independently proved knowledge of the shared secret.
+Speak only your own token. For `call-v2`, check the peer's role across the
+accepted window and reject normal tokens matching the local role anywhere
+in that window. Short outputs can coincide. Everyone with the secret can
+compute both roles, and a live relay is possible.
 
 #### Duress in Directional Pairs
 
-Each party's duress token is derived from their OWN directional context:
+Both sides MUST agree the preset, speaker label, identity, encoding and
+tolerance. The speaker sets `myIdentity` and the listener sets the same
+value in `theirIdentity`. Use the speaker's role for both operations.
 
 ```
-caller_duress = HMAC-SHA256(secret, utf8("aviva\0caller:duress") || 0x00 || utf8(caller_id) || counter_be32)
-agent_duress  = HMAC-SHA256(secret, utf8("aviva\0agent:duress")  || 0x00 || utf8(agent_id)  || counter_be32)
+legacy_prefix = "pair:" + namespace + ":" + role + ":duress"
+call_v2_prefix = "pair-v2\0" + namespace + "\0" + role + "\0duress"
+data = utf8(prefix + "\0" + identity) || counter_be32
+duress = encode(HMAC-SHA256(secret, data))
 ```
 
-If the caller speaks their duress word instead of their verification word, the
-agent's system detects it and triggers the appropriate response — without the
-caller ever revealing they are under coercion.
-
-#### Convention
-
-Implementations MUST use a null-byte separator (`namespace\0role`) for directional
-context strings. The namespace identifies the application or domain. The roles
-identify the two parties. Example namespaces:
-
-| Namespace   | Roles                        | Use case                       |
-|-------------|------------------------------|--------------------------------|
-| `dispatch`  | `requester`, `provider`      | Task handoff verification      |
-| `aviva`     | `caller`, `agent`            | Insurance phone verification   |
-| `barclays`  | `customer`, `agent`          | Banking phone verification     |
-| `id`        | `subject`, `verifier`        | Identity verification          |
+The default, `call` and `handoff` retain the legacy prefix. For each candidate
+counter c, exclude normal tokens from c − 2t to c + 2t inclusive, clamped
+to uint32, with t the configured tolerance. Exclude the speaker's role for
+legacy and both roles for `call-v2`. On collision append a single byte 1–255
+to the original data and try again, in order. Fail if no token is available.
+A duress match takes priority. A result does not send an alert. Agree how
+to respond before using the check.
 
 ### Session Abstraction
 
@@ -579,7 +551,7 @@ distinct and that `myRole` is one of the configured roles.
 
 When `rotationSeconds` is set to `0`, the Session operates in **fixed-counter mode**.
 The counter is supplied explicitly at construction time rather than derived from the
-clock. This is appropriate for single-use tokens tied to a specific event identifier
+clock. This is appropriate for tokens tied to a specific event identifier
 (e.g. a task ID or booking reference) rather than to a time window.
 
 Implementations MUST require an explicit `counter` value when `rotationSeconds=0`.
@@ -594,16 +566,26 @@ two-party use case:
 | Preset | Words | Rotation | Tolerance | Use case |
 |--------|-------|----------|-----------|----------|
 | `call` | 1 | 30 seconds | 1 | Phone verification for insurance, banking, and call centres |
-| `handoff` | 1 | single-use (fixed counter) | 0 | Physical handoff for rideshare, delivery, and task completion |
+| `call-v2` | 2 | 30 seconds | 1 | Two-word check with ambiguity rejection |
+| `handoff` | 1 | fixed counter | 0 | Physical handoff for rideshare, delivery, and task completion |
 
-The `call` preset uses a 30-second rotation window with a tolerance of ±1 counter,
+Each call preset uses a 30-second rotation window with a tolerance of ±1 counter,
 giving a 90-second acceptance window to accommodate clock skew between caller and
 agent.
 
 The `handoff` preset uses fixed-counter mode (`rotationSeconds=0`), with a tolerance
-of 0. The counter MUST be set to a value agreed out-of-band (e.g. the event ID
-converted to a 32-bit integer). This ensures the token is single-use and bound to
-a specific event, not to a time window.
+of 0. Use a unique uint32 event counter per shared key and namespace.
+Fixed tokens remain valid indefinitely. For one-time acceptance, use
+`verifyOnce` with atomic durable storage shared by every verifier.
+After a match, insert the following opaque key exactly once per direction.
+
+```
+hex(HMAC-SHA256(secret, utf8("canary:consume:v1\0" + namespace + "\0" + speakerRole + "\0") || counter_be32))
+```
+
+Only the successful insert may return a match. A duplicate returns invalid,
+a storage failure must stop processing, and an invalid phrase spends nothing.
+Normal and duress matches spend the same key. Plain `verify` is stateless.
 
 #### Deterministic Seed Derivation
 
@@ -1070,33 +1052,36 @@ Liveness:
   liveness_bytes = HMAC-SHA256(hex_to_bytes(SECRET), utf8(CONTEXT + ":alive") || 0x00 || utf8(IDENTITY) || counter_be32)
 ```
 
-**Vector Table:**
+**Vector Table**
 
-| #  | Function           | Context          | Identity   | Counter | Encoding    | Expected output                                                    |
-|----|--------------------|------------------|------------|---------|-------------|--------------------------------------------------------------------|
-| 1  | deriveTokenBytes   | `canary:verify`  | —          | 0       | raw hex     | `c51524053f1f27a4c871c63069f285ce5ac5b69a40d6caa5af9b6945dd9556d1` |
-| 2  | deriveToken        | `canary:verify`  | —          | 0       | 1 word      | `net`                                                              |
-| 3  | deriveToken        | `canary:verify`  | —          | 1       | 1 word      | `famous`                                                           |
-| 4  | deriveToken        | `dispatch:handoff` | —        | 0       | 4-digit PIN | `2818`                                                             |
-| 5  | deriveToken        | `id:verify`        | —        | 0       | 3 words     | `decrease mistake require`                                         |
-| 6  | deriveDuressToken  | `canary:verify`    | `alice`  | 0       | 1 word      | `airport`                                                          |
-| 7  | deriveDuressToken  | `dispatch:handoff` | `rider123` | 0     | 4-digit PIN | `0973`                                                             |
-| 8  | verifyToken        | `canary:verify`  | `alice`    | 0       | input: `net`   | `{ status: 'valid' }`                                           |
-| 9  | verifyToken        | `canary:verify`  | `alice`    | 0       | input: `airport`| `{ status: 'duress', identities: ['alice'] }`                  |
-| 10 | deriveLivenessToken| `canary:verify`  | `alice`    | 0       | raw hex     | `b38a10676ea8d4e716ad606e0b2ae7d9678e47ff44b0920a68ed6cb02e9bb858` |
-| 11 | deriveToken        | `aviva:caller`   | —          | 0       | 1 word      | `bid`                                                              |
-| 12 | deriveToken        | `aviva:agent`    | —          | 0       | 1 word      | `choose`                                                           |
+<!-- vector-table -->
 
-Notes:
+| ID | Function | Context | Identity | Counter | Encoding | Expected |
+|---|---|---|---|---|---|---|
+| U-01 | deriveTokenBytes | canary:verify | — | 0 | raw hex | `c51524053f1f27a4c871c63069f285ce5ac5b69a40d6caa5af9b6945dd9556d1` |
+| U-02 | deriveToken | canary:verify | — | 0 | 1 word | `net` |
+| U-03 | deriveToken | canary:verify | — | 1 | 1 word | `famous` |
+| U-04 | deriveToken | dispatch:handoff | — | 0 | 4-digit PIN | `1429` |
+| U-05 | deriveToken | id:verify | — | 0 | 3 words | `decrease mistake require` |
+| U-06 | deriveDuressToken | canary:verify | alice | 0 | 1 word | `airport` |
+| U-07 | deriveDuressToken | dispatch:handoff | rider123 | 0 | 4-digit PIN | `9160` |
+| U-08 | verifyToken | canary:verify | alice | 0 | input net | `{"status":"valid"}` |
+| U-09 | verifyToken | canary:verify | alice | 0 | input airport | `{"status":"duress","identities":["alice"]}` |
+| U-10 | deriveLivenessToken | canary:verify | alice | 0 | raw hex | `b38a10676ea8d4e716ad606e0b2ae7d9678e47ff44b0920a68ed6cb02e9bb858` |
+| U-11 | deriveToken | aviva:caller | — | 0 | 1 word | `bid` |
+| U-12 | deriveToken | aviva:agent | — | 0 | 1 word | `choose` |
 
-- Vector 5 uses a different context string, demonstrating that the same secret derives
-  independent tokens per context.
-- Vector 6: `airport` is distinct from `net` — no collision re-derivation needed.
-- Vector 7: `0973` is distinct from `2818` — no collision re-derivation needed.
-- Vectors 8–9: Round-trip verification confirms correct classification of normal tokens
-  as `valid` and duress tokens as `duress` with the correct identity.
-- Vectors 11–12: Directional pair — same secret, different context strings produce
-  different tokens (`bid` vs `choose`). An eavesdropper hearing one cannot derive the other.
+U-11 and U-12 are plain context strings. The directional sessions below use
+the same secret and each role name as its own identity. Both peers use the same preset.
+
+| ID | Role | Preset | Namespace | Unix seconds | Normal | Duress |
+|---|---|---|---|---|---|---|
+| S-01 | caller | call | aviva | 0 | inject | cupboard |
+| S-01 | agent | call | aviva | 0 | steak | broccoli |
+| S-02 | caller | call-v2 | aviva | 0 | inject micron | present rifle |
+| S-02 | agent | call-v2 | aviva | 0 | steak beef | envelope month |
+
+<!-- /vector-table -->
 
 ---
 

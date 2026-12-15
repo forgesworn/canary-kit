@@ -615,9 +615,9 @@ async function processIncomingSyncMessage(
 | `member-leave` replayed after re-join | `opId` replay guard (I2): the duplicate `opId` is in `consumedOps` and is silently dropped. |
 | Network partition heals with diverged state | Nodes exchange their pending messages. Invariants ensure only valid, non-replayed messages are applied. Counter advances converge to the max. |
 
-### Preserving Deepfake-Proof Guarantees in Distributed Deployments
+### Preserving Shared-Secret Checks in Distributed Deployments
 
-The deepfake-proof property depends on the shared secret remaining secret. In a distributed environment:
+Keep shared secrets private. A live relay remains possible. In a distributed environment:
 
 1. **Envelope encryption.** All sync messages travel inside AES-256-GCM envelopes derived from the group seed (`deriveGroupKey(seed)`). Only nodes that possess the current seed can decrypt messages.
 

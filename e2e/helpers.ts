@@ -5,6 +5,17 @@ import { getPublicKey } from 'nostr-tools/pure'
 
 // ── Login flows ──────────────────────────────────────────────
 
+/** Exercise the actual group navigation, including the collapsed phone drawer. */
+export async function expectGroupNavigation(page: Page): Promise<void> {
+  const groups = page.locator('[data-view="groups"]')
+  await expect(groups).toBeVisible({ timeout: 10_000 })
+  const collapsed = await groups.getAttribute('aria-expanded') === 'false'
+  if (collapsed) await groups.click()
+  await expect(page.locator('#sidebar')).toBeVisible()
+  await expect(page.locator('#create-group-btn')).toBeInViewport()
+  if (collapsed) await page.keyboard.press('Escape')
+}
+
 /** Login as offline user with the given display name. */
 export async function loginOffline(page: Page, name: string): Promise<void> {
   await page.fill('#offline-name', name)
@@ -216,7 +227,7 @@ export async function acceptInviteViaLink(
 
   // Navigate to the invite URL (contains #inv/<base64url>)
   const hash = new URL(inviteUrl).hash
-  await page.goto(`/${hash}`)
+  await page.goto(`/app/${hash}`)
 
   // If not logged in, the login screen appears first
   const loginScreen = page.locator('.lock-screen')
@@ -270,7 +281,7 @@ export async function acceptSyncViaLink(
   }
   page.on('dialog', dialogHandler)
 
-  await page.goto(`/#sync/${encodedPayload}`)
+  await page.goto(`/app/#sync/${encodedPayload}`)
 
   const loginScreen = page.locator('.lock-screen')
   if (await loginScreen.isVisible({ timeout: 1000 }).catch(() => false)) {

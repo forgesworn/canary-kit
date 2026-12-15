@@ -2,7 +2,9 @@
 
 **Nostr:** [`npub1mgvlrnf5hm9yf0n5mf9nqmvarhvxkc6remu5ec3vf8r0txqkuk7su0e7q2`](https://njump.me/npub1mgvlrnf5hm9yf0n5mf9nqmvarhvxkc6remu5ec3vf8r0txqkuk7su0e7q2)
 
-> Deepfake-proof identity verification. Open protocol, minimal dependencies.
+> Verify someone you know, even when you can’t trust their voice.
+
+**Needs:** Node.js 24+ or a browser. Word derivation needs no network or account; Nostr relays and keys only for the optional nostr, beacon and sync modules. No money.
 
 [![npm](https://img.shields.io/npm/v/canary-kit)](https://www.npmjs.com/package/canary-kit)
 [![CI](https://github.com/forgesworn/canary-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/forgesworn/canary-kit/actions)
@@ -13,50 +15,26 @@
 
 **[Signet Vouch — private call checks](https://vouch.mysignet.app/)**
 
+The homepage explains Canary and includes a practice call. Choose **Open Canary** to use the [group app](app/app/) at `/app/`. Accounts and groups stay on the same browser origin. Older invitation and call links still open the app.
+
+Use `/spoken-token/index.html` for the [two-way example and risk calculator](app/spoken-token/).
+
 **[Interactive Demo](https://canary.trotters.cc/)** · [Protocol Spec](CANARY.md) · [Nostr Binding](NIP-CANARY.md) · [Integration Guide](INTEGRATION.md) · [Groups Protocol](GROUPS.md) · [Nostr Transport](NIP-XX.md) · [Threat Model](THREAT-MODEL.md) · [Regulatory](REGULATORY.md)
 
-## Why Now
+[Working integrations, compatibility checks and independent review scope](INTEGRATIONS.md)
 
-Regulators and criminals arrived at the same inflection point simultaneously. In
-March 2023 the UN Office on Drugs and Crime formally linked AI synthetic voice to
-organised criminal networks operating cross-border fraud at institutional scale.
-Voice cloning tools are now available as a service for under $400/month; vishing
-surged 442% in 2025. The same week, the UAE Central Bank set a 31 March 2026
-deadline banning SMS OTP across all licensed financial institutions — the first
-national regulator to mandate its replacement. India's RBI follows on 1 April 2026
-with mandatory two-factor authentication for all digital payment transactions. The
-EU AI Act's deepfake transparency obligation (Article 50) takes effect in August
-2026; EUDI Wallets must be available across all 27 Member States by December 2026.
-FCA Strong Customer Authentication technical standards were updated in March 2026.
+## What a match means
 
-CANARY is positioned where these pressures converge: the voice channel, where
-authentication is weakest and the regulatory gap is largest. For a detailed mapping
-of CANARY's security properties against each regulation, see
-[REGULATORY.md](REGULATORY.md).
+Two people who have already established a shared secret can compare rotating
+phrases on a call. Each role has its own phrase. Voice cloning alone does
+not reveal it. A match is evidence of access to the secret or a current
+phrase. Anyone with the seed can compute both sides. Live relay, replay
+and a compromised device remain possible. Never authorise a payment or
+an account change solely because the words match.
 
-The full verification stack covers four caller scenarios: known person, known
-institution (CANARY handles this), unknown person, and unknown institution
-cold-calling — the last via [Signet](https://github.com/forgesworn/signet)
-cold-call verification (forthcoming). Deepfake labelling tools and CANARY are
-complementary: one labels AI-generated content after the fact; CANARY verifies
-the caller's identity in real time at the point of interaction.
-
-## The Problem
-
-Voice phishing surged 442% in 2025. AI can clone a voice from three seconds of
-audio. The tools that were supposed to protect us are failing:
-
-- **Security questions** are one-directional and socially engineerable
-- **Voice biometrics** — 91% of US banks are reconsidering after deepfake attacks
-- **TOTP codes** prove you to a server, but never prove the server to you
-- **"Family safe words"** are static, never rotate, and have no duress signalling
-
-CANARY is the first protocol that combines **bidirectional verification** (both
-sides prove identity), **coercion resistance** (duress tokens), and **spoken-word
-output** — three properties that have never existed together in a standard.
-
-It works because cloning a voice doesn't help you derive the right word. Only
-knowledge of the shared secret does.
+- For a private check with someone you know, try [Signet Vouch](https://vouch.mysignet.app/).
+- For a stateless word, PIN or directional comparison, use [spoken-token](https://github.com/forgesworn/spoken-token).
+- For call sessions, duress signals, group management or optional Nostr transport, use Canary Kit.
 
 ## Quick Start
 
@@ -64,29 +42,37 @@ knowledge of the shared secret does.
 npm install canary-kit
 ```
 
-### Phone Verification (Insurance, Banking)
+### Two-person call
 
 ```typescript
 import { createSession, generateSeed } from 'canary-kit/session'
 
-// Generate once and share with the other party over a secure channel.
-// Both sides must create their session from the same secret.
-const sharedSeed = generateSeed()   // 32-byte Uint8Array
-const customerId = 'customer-8841'  // the other party's identity string
-
-const session = createSession({
-  secret: sharedSeed,               // Uint8Array or hex string
-  namespace: 'aviva',
-  roles: ['caller', 'agent'],
-  myRole: 'agent',
-  preset: 'call',
-  theirIdentity: customerId,        // omit this and duress is never reported
-})
-
-session.myToken()        // "choose" — what I speak
-session.theirToken()     // "bid" — what I expect to hear
-session.verify('bid')    // { status: 'valid' } ('duress' or 'invalid' otherwise)
+// Provision once, in person or over an already trusted channel.
+const shared = {
+  secret: generateSeed(),
+  namespace: 'support',
+  roles: ['caller', 'agent'] as [string, string],
+  preset: 'call-v2' as const,
+}
+const caller = createSession({ ...shared, myRole: 'caller', myIdentity: 'alice', theirIdentity: 'bob' })
+const agent = createSession({ ...shared, myRole: 'agent', myIdentity: 'bob', theirIdentity: 'alice' })
+const heard = caller.myToken() // in practice, the two words the agent heard
+const result = agent.verify(heard) // valid, duress or invalid
+const reply = agent.myToken()
+const reciprocal = caller.verify(reply)
 ```
+
+Both sides must agree on the same profile. `call-v2` uses two words and
+rejects ambiguous normal matches. Existing `call` sessions retain their
+one-word default. Both rotate every 30 seconds and accept ±1 interval,
+so a phrase can be replayed over a 90-second window. Limit attempts.
+
+`caller.myDuressToken()` uses the caller's `myIdentity`. Set that same
+label as the agent's `theirIdentity` to enable detection. Agree a human
+response in advance. The library reports a result and sends no alert.
+
+For handoffs use a unique event counter and [verifyOnce](API.md#single-use-handoffs)
+with an atomic store. Plain `verify` never spends a token.
 
 ### Family / Team Verification
 
@@ -141,44 +127,15 @@ interface GroupState {
 
 Local `reseed` and `removeMemberAndReseed` replace `seed` and reset `usageOffset`; they leave `epoch` and `consumedOps` alone, because only `applySyncMessage` from `canary-kit/sync` changes `epoch` (by applying a reseed message, which also replaces `consumedOps`). `dissolveGroup` zeroes `seed`, empties `members` and `admins`, and clears `usageOffset` and the replay fields. Delete the persisted record yourself afterwards. Field-by-field notes are in [API.md](API.md).
 
-## Use Cases
+## Choosing a preset
 
-| Use case | Session preset (`createSession`) | Group preset (`createGroup`) | Rotation | What it replaces |
-|----------|-------|-------|----------|------------------|
-| Insurance phone calls | `call` | n/a | 30 seconds | Security questions |
-| Banking phone calls | `call` | n/a | 30 seconds | Voice biometrics, callbacks |
-| Rideshare/delivery handoff | `handoff` | n/a | Single-use | Random PINs |
-| Family safety | n/a | `family` | 7 days | Static safe words |
-| Journalism / activism | n/a | `field-ops` | 24 hours | Nothing (no existing standard) |
-| Enterprise incident response | n/a | `enterprise` | 48 hours | Challenge-response over email |
-
-Session presets (`call`, `handoff`) are only valid for `createSession`; group presets (`family`, `field-ops`, `enterprise`, `event`) are only valid for `createGroup`, which throws on an unknown preset name. `createSession` does not validate its preset: an unknown name such as `'family'` is silently ignored and the defaults (30 second rotation, tolerance 0) apply.
-
-## Why Not Just...
-
-| Solution | Limitation CANARY solves |
-|----------|------------------------|
-| Security questions | One-directional. Socially engineerable. No rotation. |
-| Voice biometrics | Defeated by AI voice cloning. One-directional. |
-| TOTP (Google Auth) | Machine-readable digits, not spoken words. No duress. One-directional. |
-| Callback numbers | Slow. Doesn't prove the agent's identity. |
-| BIP-39 wordlist | No verification protocol. No rotation. No duress. |
-| "Family safe word" | Static. No rotation. No duress. No protocol. |
-| **CANARY** | **Bidirectional. Deepfake-proof. Duress-aware. Rotating. Offline. Open.** |
-
-## Why Canary
-
-**Bidirectional.** Both sides prove identity. The caller proves they know the secret, and the agent proves it back. Neither can impersonate the other.
-
-**Built on proven primitives.** CANARY extends the HMAC-counter pattern from HOTP (RFC 4226) and TOTP (RFC 6238) to human-to-human spoken verification, adding duress signalling and coercion resistance.
-
-**Offline-first.** Words are derived locally from a shared seed and a time-based counter. No network is required after initial setup.
-
-**Duress-aware.** Every party has a personal duress word distinct from the verification word. Speaking it silently alerts the system while giving the attacker plausible deniability.
+Session presets are `call`, `call-v2` and `handoff`. Group presets are
+`family`, `field-ops`, `enterprise` and `event`. Both constructors reject
+unknown presets. See [API.md](API.md) for defaults and overrides.
 
 **Automatic rotation.** Configurable intervals — 30 seconds for phone calls, 7 days for family groups.
 
-**Minimal dependencies.** The library imports two runtime packages: `spoken-token` (core derivation, encoding, wordlist, counter and hashing primitives, synchronous pure JavaScript) and `nsec-tree` (group signing identities for `canary-kit/sync`). Beacons and sync envelopes use AES-256-GCM through `globalThis.crypto` (Web Crypto API): all browsers, Node.js 24+, Deno, and edge runtimes. `@scure/bip32`, `@scure/bip39` and `@forgesworn/shamir-words` are also listed in `dependencies`, but only the demo app under `app/` imports them (mnemonic recovery and Shamir shares), not the library in `src/`.
+**Minimal dependencies.** The library imports two runtime packages: `spoken-token` (core derivation, encoding, wordlist, counter and hashing primitives, synchronous pure JavaScript) and `nsec-tree` (group signing identities for `canary-kit/sync`). Beacons and sync envelopes use AES-256-GCM through `globalThis.crypto` (Web Crypto API): all browsers, Node.js 24+, Deno, and edge runtimes. `@scure/bip32`, `@scure/bip39`, `@forgesworn/shamir-words` and `nostr-attestations` are development dependencies used to build the applications.
 
 **Protocol-grade.** Formal specification with published test vectors and a curated 2048-word spoken-clarity wordlist.
 
@@ -207,7 +164,7 @@ import { applySyncMessage } from 'canary-kit/sync'     // just sync protocol
 
 ## Security
 
-- **Minimal runtime dependencies**: the library imports only `spoken-token` (derivation primitives) and `nsec-tree` (sync identities); the scure and shamir-words packages are used by the demo app only
+- **Minimal runtime dependencies**: the library imports only `spoken-token` (derivation primitives) and `nsec-tree` (sync identities); application dependencies are kept separate
 - **Automated publishing** — GitHub Actions with OIDC trusted publishing, no stored tokens
 - **Provenance signed** — npm provenance attestation enabled
 - **Protocol-grade test vectors** — frozen canonical vectors in both CANARY.md and NIP-CANARY.md; any conformant implementation must produce identical results

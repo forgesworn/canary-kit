@@ -104,12 +104,11 @@ The demo/alpha browser application stores group seeds and private keys in `local
 
 The browser app mitigates this with:
 - A strict `Content-Security-Policy` (`script-src 'self'`) blocking injected scripts
-- Zero third-party runtime dependencies in the production bundle
 - Auto-lock after configurable inactivity period (default: 5 minutes)
 
 ### Supply Chain
 
-- **Minimal runtime dependencies.** Only `@scure/bip32` and `@scure/bip39` for mnemonic key recovery; core crypto is pure JS.
+- **Minimal runtime dependencies.** The library imports `spoken-token` and `nsec-tree`. Demo and Vouch dependencies are development-only.
 - **Automated publishing.** Releases are built and published via GitHub Actions with OIDC trusted publishing — no npm tokens stored.
 - **Provenance signed.** npm provenance attestation is enabled.
 

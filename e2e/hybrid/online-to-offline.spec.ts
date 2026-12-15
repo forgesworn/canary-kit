@@ -9,7 +9,7 @@ test.describe('Hybrid: online to offline', () => {
   }) => {
     // Start online
     await seedRelayUrl(page, mockRelay.url)
-    await page.goto('/')
+    await page.goto('/app/')
     await loginOffline(page, 'Alice')
     await createGroup(page, 'Hybrid Group', { mode: 'online' })
 

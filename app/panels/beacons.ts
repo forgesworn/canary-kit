@@ -12,7 +12,7 @@ let maplibregl: typeof import('maplibre-gl') | null = null
 let markers: Record<string, any> = {}
 let positions: Record<string, { lat: number; lon: number; geohash: string; precision: number; timestamp: number }> = {}
 let encryptedPayloads: Record<string, string> = {}
-let geoWatchId: number | null = null
+let locationWatch: { id: number; groupId: string; receive: PositionCallback } | null = null
 let duressMembers = new Set<string>()
 let mapReady = false
 
@@ -101,10 +101,13 @@ async function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
 
   // Try npm bundle first (normal build). Falls back to CDN for single-file build.
   try {
-    const [ml] = await Promise.all([
+    const [ml, worker] = await Promise.all([
       import('maplibre-gl'),
+      import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
       import('maplibre-gl/dist/maplibre-gl.css'),
     ])
+    // Vite hashes the JS bundle. MapLibre cannot infer its worker's URL.
+    ml.setWorkerUrl(worker.default)
     maplibregl = ml
     return ml
   } catch {
@@ -134,6 +137,46 @@ async function loadMapLibre(): Promise<typeof import('maplibre-gl')> {
 
 // ── Render ────────────────────────────────────────────────────
 
+export function checkInLocationNotice(): string {
+  const watchGroupId = locationWatch?.groupId
+  if (!watchGroupId) return 'Checking in starts location updates for the group. You can stop sharing under Location.'
+  const { groups, activeGroupId } = getState()
+  if (activeGroupId !== watchGroupId) {
+    return `Location updates are still set for ${groups[watchGroupId]?.name || 'another group'}. Checking in here won’t switch them.`
+  }
+  return 'Location updates are enabled for this group. You can stop sharing under Location.'
+}
+
+// The map survives renders. Update its controls even when the canvas is reused.
+function refreshLocationControls(container: HTMLElement): void {
+  const { groups, activeGroupId } = getState()
+  const group = activeGroupId && groups[activeGroupId]
+  if (!group) return
+  const toggle = container.querySelector<HTMLButtonElement>('#beacon-toggle-btn')
+  const note = container.querySelector<HTMLElement>('#beacon-share-note')
+  if (!toggle || !note) return
+  const watching = locationWatch !== null
+  toggle.textContent = watching ? 'Stop sharing' : 'Share location'
+  toggle.classList.toggle('btn--primary', watching)
+  note.hidden = !watching
+  const destination = locationWatch && groups[locationWatch.groupId]?.name
+  let status = ''
+  if (locationWatch) {
+    status = `Location updates enabled for members of ${destination || 'another group'}.`
+    if (locationWatch.groupId !== activeGroupId) {
+      status += ` The precision below only applies to ${group.name}.`
+    }
+  }
+  if (note.textContent !== status) note.textContent = status
+  const checkInNotice = document.getElementById('checkin-notice')
+  if (checkInNotice) checkInNotice.textContent = checkInLocationNotice()
+  for (const btn of container.querySelectorAll<HTMLButtonElement>('[data-beacon-precision]')) {
+    const active = Number(btn.dataset.beaconPrecision) === (group.beaconPrecision ?? 5)
+    btn.classList.toggle('segmented__btn--active', active)
+    btn.setAttribute('aria-pressed', String(active))
+  }
+}
+
 export async function renderBeacons(container: HTMLElement): Promise<void> {
   const { groups, activeGroupId } = getState()
   if (!activeGroupId || !groups[activeGroupId]) {
@@ -143,7 +186,6 @@ export async function renderBeacons(container: HTMLElement): Promise<void> {
   }
 
   const group = groups[activeGroupId]
-  const precision = group.beaconPrecision ?? 5
 
   // If the active group changed, clear stale positions and reload from the
   // new group's persisted state. This prevents cross-group beacon bleed.
@@ -169,6 +211,7 @@ export async function renderBeacons(container: HTMLElement): Promise<void> {
   // If map is already initialised, refresh the data layers and return —
   // preserves the live MapLibre instance (replacing innerHTML would orphan the GL context).
   if (map && document.getElementById('beacon-map')) {
+    refreshLocationControls(container)
     // Re-render circles and markers with new group's positions
     refreshCircles()
     for (const [pubkey, pos] of Object.entries(positions)) {
@@ -185,24 +228,21 @@ export async function renderBeacons(container: HTMLElement): Promise<void> {
 
   container.innerHTML = `
     <section class="panel beacon-panel">
-      <h3 class="panel__title">Location</h3>
-      <p class="settings-hint" style="margin-bottom: 0.5rem;">Approximate location of group members. Circles show the geohash area — your exact position is never shared. In an emergency, full GPS precision is used so your group can help. Circles turn <span style="color: #f87171; font-weight: 500;">red</span> when an emergency signal is active.</p>
-      <div class="beacon-map" id="beacon-map" style="height: 500px; border-radius: 8px;"></div>
+      <h2 class="panel__title">Location</h2>
+      <p class="settings-hint">Circles show the area shared by each member. A red circle marks an emergency signal.</p>
+      <div class="beacon-map" id="beacon-map"></div>
       <div style="display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; flex-wrap: wrap;">
-        <button class="btn ${geoWatchId !== null ? 'btn--primary' : ''}" id="beacon-toggle-btn" type="button">
-          ${geoWatchId !== null ? 'Sharing Location' : 'Share Location'}
-        </button>
+        <button class="btn" id="beacon-toggle-btn" type="button" aria-describedby="beacon-share-note"></button>
         <button class="btn btn--ghost" id="beacon-fit-btn" type="button" title="Zoom to fit all group members on the map">Fit All</button>
-        ${geoWatchId !== null ? '<span class="settings-hint" style="margin: 0;">Your approximate area is visible to group members</span>' : ''}
+        <span class="settings-hint" id="beacon-share-note" role="status" hidden></span>
       </div>
-      <div style="margin-top: 0.75rem;">
-        <span class="input-label">"I'm Alive" precision</span>
+      <div class="beacon-precision">
+        <span class="input-label">Precision for check-ins and live sharing</span>
         <div class="segmented" id="beacon-precision-picker">
           ${PRECISION_PRESETS.map(p =>
-            `<button class="segmented__btn ${precision === p.value ? 'segmented__btn--active' : ''}" data-beacon-precision="${p.value}" title="${p.hint}">${p.label}</button>`
+            `<button class="segmented__btn" data-beacon-precision="${p.value}" title="${p.hint}">${p.label}</button>`
           ).join('')}
         </div>
-        <p class="settings-hint">How precisely your location is shared in routine check-ins</p>
       </div>
       <p class="settings-hint" style="margin-top: 0.5rem; color: var(--duress);">Emergency signals always share your exact GPS so your group can find you.</p>
       <div class="beacon-list" id="beacon-list"></div>
@@ -210,32 +250,29 @@ export async function renderBeacons(container: HTMLElement): Promise<void> {
   `
 
   // ── Precision pickers ────────────────────────────────────────
+  refreshLocationControls(container)
   container.querySelectorAll('[data-beacon-precision]').forEach(btn => {
     btn.addEventListener('click', () => {
       const val = Number((btn as HTMLElement).dataset.beaconPrecision)
       const { activeGroupId: gid } = getState()
       if (gid) {
         updateGroup(gid, { beaconPrecision: val })
-        if (geoWatchId !== null) {
+        // Editing a different group's settings must not move the active watch.
+        if (locationWatch?.groupId === gid) {
           stopBeaconWatch()
           startBeaconWatch()
         }
-        // Update active state directly — can't re-render because the map early-return blocks it
-        container.querySelectorAll('[data-beacon-precision]').forEach(b => {
-          b.classList.toggle('segmented__btn--active', Number((b as HTMLElement).dataset.beaconPrecision) === val)
-        })
+        refreshLocationControls(container)
       }
     })
   })
 
   container.querySelector<HTMLButtonElement>('#beacon-toggle-btn')?.addEventListener('click', () => {
-    if (geoWatchId !== null) {
+    if (locationWatch) {
       stopBeaconWatch()
     } else {
       startBeaconWatch()
     }
-    // Re-render to update button state
-    void renderBeacons(container)
   })
 
   container.querySelector<HTMLButtonElement>('#beacon-fit-btn')?.addEventListener('click', () => {
@@ -324,14 +361,33 @@ function refreshCircles(): void {
 
 // ── Beacon watch ──────────────────────────────────────────────
 
+function refreshWatchStatus(): void {
+  const container = document.getElementById('beacon-container')
+  if (container) refreshLocationControls(container)
+}
+
+function locationDenied(): void {
+  stopBeaconWatch()
+  void import('../components/toast.js').then(({ showToast }) => {
+    showToast('Location permission denied', 'error', 3000)
+  })
+}
+
 function stopBeaconWatch(): void {
-  if (geoWatchId !== null) {
-    navigator.geolocation.clearWatch(geoWatchId)
-    geoWatchId = null
+  if (!locationWatch) return
+  const { id, groupId } = locationWatch
+  locationWatch = null
+  navigator.geolocation.clearWatch(id)
+  refreshWatchStatus()
+  const { identity, groups } = getState()
+  if (!identity?.pubkey) return
+  const saved = groups[groupId]?.lastPositions
+  if (saved?.[identity.pubkey]) {
+    const lastPositions = { ...saved }
+    delete lastPositions[identity.pubkey]
+    updateGroup(groupId, { lastPositions })
   }
-  // Remove own position from map
-  const { identity } = getState()
-  if (identity?.pubkey) {
+  if (activeBeaconGroupId === groupId) {
     delete positions[identity.pubkey]
     delete encryptedPayloads[identity.pubkey]
     if (markers[identity.pubkey]) {
@@ -343,54 +399,60 @@ function stopBeaconWatch(): void {
   }
 }
 
-function startBeaconWatch(): void {
-  if (geoWatchId !== null) return
-  if (!('geolocation' in navigator)) return
+function startBeaconWatch(): PositionCallback | undefined {
+  if (locationWatch || !('geolocation' in navigator)) return
 
   const { groups, activeGroupId, identity } = getState()
   if (!activeGroupId || !groups[activeGroupId] || !identity?.pubkey) return
 
   const group = groups[activeGroupId]
   const beaconKey = deriveBeaconKey(group.seed)
+  const precision = group.beaconPrecision || 5
 
-  // City-level precision (4 ≈ 20 km cell radius) — deliberately coarse
-  const geohashPrecision = group.beaconPrecision || 5
+  // Both the initial check-in and later fixes belong to the same watch.
+  // A stopped or replaced watch may still have a callback in flight.
+  const receive = async (pos: GeolocationPosition) => {
+    if (locationWatch?.receive !== receive) return
+    const geohash = encode(pos.coords.latitude, pos.coords.longitude, precision)
+    const { lat, lon } = decode(geohash)
+    const encrypted = await encryptBeacon(beaconKey, geohash, precision)
+    const current = getState()
+    if (locationWatch?.receive !== receive || current.identity?.pubkey !== identity.pubkey ||
+        !current.groups[activeGroupId]) return
 
-  geoWatchId = navigator.geolocation.watchPosition(
-    async (pos) => {
-      // Encode to geohash at town level, then decode center — this snaps
-      // the coordinate to the geohash cell center, discarding fine detail.
-      const geohash = encode(pos.coords.latitude, pos.coords.longitude, geohashPrecision)
-      const center = decode(geohash)
-      const lat = center.lat
-      const lon = center.lon
+    const timestamp = Math.floor(Date.now() / 1000)
+    // Only the selected group owns the visible map and its persisted positions.
+    if (current.activeGroupId === activeGroupId && activeBeaconGroupId === activeGroupId) {
+      encryptedPayloads[identity.pubkey] = encrypted
+      positions[identity.pubkey] = { lat, lon, geohash, precision, timestamp }
+      updateMapMarker(identity.pubkey, lat, lon)
+      refreshCircles()
+      fitMapToMarkers()
+      updateBeaconList()
+      persistPositions()
+    }
+    broadcastAction(activeGroupId, {
+      type: 'beacon',
+      lat,
+      lon,
+      accuracy: precisionToRadius(precision),
+      timestamp,
+      opId: crypto.randomUUID(),
+    })
+  }
 
-      const encrypted = await encryptBeacon(beaconKey, geohash, geohashPrecision)
-      if (identity?.pubkey) {
-        encryptedPayloads[identity.pubkey] = encrypted
-        positions[identity.pubkey] = { lat, lon, geohash, precision: geohashPrecision, timestamp: Math.floor(Date.now() / 1000) }
-        updateMapMarker(identity.pubkey, lat, lon)
-        refreshCircles()
-        fitMapToMarkers()
-        updateBeaconList()
-        persistPositions()
-
-        // Broadcast geohash center (not raw GPS) to group members
-        if (activeGroupId) {
-          broadcastAction(activeGroupId, {
-            type: 'beacon',
-            lat,
-            lon,
-            accuracy: precisionToRadius(geohashPrecision),
-            timestamp: Math.floor(Date.now() / 1000),
-            opId: crypto.randomUUID(),
-          })
-        }
-      }
+  const id = navigator.geolocation.watchPosition(
+    receive,
+    (err) => {
+      if (locationWatch?.receive !== receive) return
+      if (err.code === 1) return locationDenied()
+      console.warn('[canary:beacon] watchPosition error', err.code, err.message)
     },
-    (err) => { console.warn('[canary:beacon] watchPosition error', err.code, err.message) },
     { enableHighAccuracy: false, maximumAge: 60000, timeout: 15000 },
   )
+  locationWatch = { id, groupId: activeGroupId, receive }
+  refreshWatchStatus()
+  return receive
 }
 
 // ── Markers (small center dots) ───────────────────────────────
@@ -566,71 +628,17 @@ function setMarkerDuress(pubkey: string): void {
  * If the watch isn't running, starts it and fires a single position request.
  */
 export function sendLocationPing(): void {
-  console.info('[canary:beacon] sendLocationPing called', { hasGeo: 'geolocation' in navigator, map: !!map, mapReady })
-
-  if (!('geolocation' in navigator)) return
-
-  const { groups, activeGroupId, identity } = getState()
-  if (!activeGroupId || !groups[activeGroupId] || !identity?.pubkey) {
-    console.warn('[canary:beacon] sendLocationPing: missing state', { activeGroupId, hasPubkey: !!identity?.pubkey })
-    return
-  }
-
-  // If watch is already running, it will deliver the next position update
-  // on its own schedule — no need for a competing getCurrentPosition call.
-  if (geoWatchId !== null) {
-    console.info('[canary:beacon] watch already active, skipping getCurrentPosition')
-    return
-  }
-
-  // Start the continuous watch — it will fire the first callback
-  // as soon as a position is available.
-  startBeaconWatch()
-
-  // Also fire a single position request for immediate feedback, since
-  // the watch may take a moment to deliver its first callback.
-  const group = groups[activeGroupId]
-  const beaconKey = deriveBeaconKey(group.seed)
-  const geohashPrecision = group.beaconPrecision || 5
-
+  const receive = startBeaconWatch()
+  if (!receive) return
   navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      if (import.meta.env.DEV) console.info('[canary:beacon] getCurrentPosition success', { map: !!map, mapReady })
-
-      const geohash = encode(pos.coords.latitude, pos.coords.longitude, geohashPrecision)
-      const center = decode(geohash)
-      const lat = center.lat
-      const lon = center.lon
-
-      const encrypted = await encryptBeacon(beaconKey, geohash, geohashPrecision)
-      if (identity?.pubkey) {
-        encryptedPayloads[identity.pubkey] = encrypted
-        positions[identity.pubkey] = { lat, lon, geohash, precision: geohashPrecision, timestamp: Math.floor(Date.now() / 1000) }
-        if (import.meta.env.DEV) console.info('[canary:beacon] position saved, updating map', { pubkey: identity.pubkey.slice(0, 8), map: !!map, mapReady, markerExists: !!markers[identity.pubkey] })
-        updateMapMarker(identity.pubkey, lat, lon)
-        refreshCircles()
-        fitMapToMarkers()
-        updateBeaconList()
-        persistPositions()
-
-        if (activeGroupId) {
-          broadcastAction(activeGroupId, {
-            type: 'beacon',
-            lat,
-            lon,
-            accuracy: precisionToRadius(geohashPrecision),
-            timestamp: Math.floor(Date.now() / 1000),
-            opId: crypto.randomUUID(),
-          })
-        }
-      }
-    },
+    receive,
     (err) => {
+      if (locationWatch?.receive !== receive) return
+      if (err.code === 1) return locationDenied()
       console.warn('[canary:beacon] getCurrentPosition FAILED', err.code, err.message)
       // Import toast dynamically to avoid circular deps
       import('../components/toast.js').then(({ showToast }) => {
-        if (err.code === 1) showToast('Location permission denied', 'error', 3000)
-        else if (err.code === 3) showToast('Location request timed out', 'error', 3000)
+        if (err.code === 3) showToast('Location request timed out', 'error', 3000)
         else showToast('Could not get location', 'error', 3000)
       })
     },
@@ -685,8 +693,8 @@ function accuracyToPrecision(accuracyM: number): number {
 }
 
 export function cleanupBeacons(): void {
-  if (geoWatchId !== null) navigator.geolocation.clearWatch(geoWatchId)
-  geoWatchId = null
+  if (locationWatch) navigator.geolocation.clearWatch(locationWatch.id)
+  locationWatch = null
   mapReady = false
   if (map) { map.remove(); map = null }
   markers = {}
