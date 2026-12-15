@@ -26,9 +26,11 @@ import {
 
 | Method | Description |
 |---|---|
-| `session.myToken(nowSec?)` | Token I speak to prove my identity |
+| `session.myToken(nowSec?)` | My normal phrase |
+| `session.myDuressToken(nowSec?)` | Requires myIdentity matching the peer’s theirIdentity |
 | `session.theirToken(nowSec?)` | Token I expect to hear from the other party |
 | `session.verify(spoken, nowSec?)` | Verify a spoken word — returns `valid`, `duress`, or `invalid` |
+| `session.verifyOnce(spoken, consume)` | Promise of a result after atomic consumption |
 | `session.counter(nowSec?)` | Current counter value (time-based or fixed) |
 | `session.pair(nowSec?)` | Both tokens at once, keyed by role name |
 
@@ -37,7 +39,45 @@ import {
 | Preset | Words | Rotation | Tolerance | Use case |
 |--------|-------|----------|-----------|----------|
 | `call` | 1 | 30 seconds | ±1 | Phone verification (insurance, banking) |
-| `handoff` | 1 | Single-use | 0 | Physical handoff (rideshare, delivery) |
+| `call-v2` | 2 | 30 seconds | ±1 | Rejects ambiguous normal matches |
+| `handoff` | 1 | Fixed | 0 | Physical handoff (rideshare, delivery) |
+
+Unknown presets throw. Explicit rotation, encoding and tolerance override the
+preset defaults. Each call preset accepts up to 90 seconds of replay with its
+defaults. Rate limit attempts. Use the same preset and settings on both sides.
+Omitting `theirIdentity` disables duress detection. The caller chooses the
+response to a signal. No alert is sent automatically.
+
+### Single-use handoffs
+
+A fixed counter alone has no expiry. Set a unique uint32 counter, zero
+tolerance and fixed rotation. A phrase matching the verifier’s own normal
+phrase is ambiguous and cannot consume the handoff. Arrange a fresh event
+through the authenticated task channel if both roles have the same words.
+`verifyOnce` calls your store with an opaque
+event key scoped to secret, namespace, speaking role and counter. Return
+true only after an atomic insert succeeds. Return false for a duplicate.
+Throw for a storage error. Share the durable store across workers and retain
+entries for the full lifetime of the event. Reject expired events separately.
+
+```typescript
+import { createSession, generateSeed } from 'canary-kit/session'
+import { DatabaseSync } from 'node:sqlite'
+const db = new DatabaseSync(':memory:') // example only, use durable shared storage in production
+db.exec('CREATE TABLE spent (id TEXT PRIMARY KEY)')
+const insert = db.prepare('INSERT INTO spent(id) VALUES (?) ON CONFLICT(id) DO NOTHING')
+const consume = (id: string) => insert.run(id).changes === 1
+const profile = {
+  secret: generateSeed(), namespace: 'pickup', roles: ['rider', 'driver'] as [string, string],
+  preset: 'handoff' as const, counter: 42,
+}
+const rider = createSession({ ...profile, myRole: 'rider' })
+const driver = createSession({ ...profile, myRole: 'driver' })
+const heard = rider.myToken()
+await driver.verifyOnce(heard, consume) // valid
+await driver.verifyOnce(heard, consume) // invalid
+db.close()
+```
 
 ## CANARY Protocol (Universal)
 

@@ -7,7 +7,7 @@ test.describe('Canary Signet production smoke', () => {
       sessionStorage.clear()
     })
 
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await page.goto('/app/index.html', { waitUntil: 'domcontentloaded' })
 
     await expect(page).toHaveTitle(/CANARY/)
     await expect(page.locator('#login-signet')).toBeVisible({ timeout: 15_000 })

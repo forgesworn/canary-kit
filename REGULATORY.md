@@ -1,5 +1,11 @@
 # Regulatory Alignment
 
+> **Engineering scope, December 2026.** The legal summaries below date from
+> March 2026. They have not been revalidated across jurisdictions. The SDKs
+> have no regulatory certification or independent security assessment.
+> A phrase alone cannot authorise an action. See the
+> [review scope](INTEGRATIONS.md#independent-review).
+
 This document maps the CANARY protocol's security properties against converging voice fraud and authentication regulations. It is intended for compliance teams, integrators, and legal reviewers evaluating CANARY as part of their authentication stack.
 
 ## How to Use This Document
@@ -7,7 +13,7 @@ This document maps the CANARY protocol's security properties against converging 
 This document is a technical alignment brief, not legal advice. Use it to evaluate whether CANARY meets your regulatory requirements and identify gaps that need additional controls.
 
 1. **Identify your regulatory scope** — which regulations apply to your jurisdiction and product category.
-2. **Check the CANARY alignment section** for each applicable regulation — it explains which security properties are relevant and how they satisfy the regulation's requirements.
+2. **Check the CANARY alignment section** for each applicable regulation — it explains which security properties are relevant and where a deployment would require separate assessment.
 3. **Review the "What gap remains" section** — every regulation section ends with an honest statement of what CANARY does not cover. These gaps require additional controls at the application or deployment layer.
 4. **Cross-reference INTEGRATION.md** for concrete deployment patterns that correspond to the alignment claims made here.
 
@@ -26,7 +32,7 @@ CANARY and Signet together address all four real-world caller identity scenarios
 | **Unknown person** | A caller whose identity is unverified | Signet trust tier check | Verifier checks Signet credential tier |
 | **Unknown institution cold-calling** | A bank or institution calling a customer who has no prior session | Signet cold-call verification (`.well-known` + ephemeral ECDH) | Forthcoming — see [Signet](https://github.com/forgesworn/signet) |
 
-The regulations below primarily address the **known institution** scenario — a financial institution or regulated service calling an enrolled customer. CANARY's HMAC-counter session protocol is the appropriate tool for this scenario.
+The regulations below primarily address the **known institution** scenario — a financial institution or regulated service calling an enrolled customer. Assess any proposed use independently.
 
 ---
 
@@ -57,13 +63,10 @@ LFIs must discontinue SMS and email OTP as authentication factors for financial 
 
 ### CANARY alignment
 
-CANARY's app-derived seed pattern (Pattern 1 in INTEGRATION.md) provides a direct replacement for SMS OTP that exceeds the mandate's intent:
-
-- **No SMS dependency** — the shared seed is derived server-side from customer identity and delivered over TLS during app login. No one-time code is transmitted per transaction.
-- **Offline derivation** — tokens are computed locally on the device after initial sync. There is no network round-trip at verification time.
-- **Phishing resistance** — tokens are HMAC-derived from a secret unavailable to phishing sites (P1: Token Unpredictability).
-- **Bidirectional** — the agent speaks a token to the customer that proves the institution's identity, not just the customer's identity to the institution. This exceeds the regulation's baseline requirement.
-- **Coercion resistance** — the duress token mechanism (P2: Duress Indistinguishability, P5: Coercion Resistance) provides a capability SMS OTP cannot match.
+After prior enrolment both parties can derive their phrases offline without
+per-call SMS delivery. Someone with a current phrase can relay it. Protect
+enrolment, recovery and access independently. Assess any replacement for an
+existing control as a complete system.
 
 ### What gap remains
 
@@ -86,18 +89,14 @@ The framework is technology-neutral: it permits passwords, passphrases, PINs, de
 
 ### CANARY alignment
 
-A CANARY session provides a dynamic factor that satisfies the framework's requirements:
-
-- **Dynamic token** — each CANARY token is time-bounded and advances with a monotonic counter (P4: Replay Resistance). Tokens from prior sessions cannot be reused.
-- **Knowledge factor** — the shared seed is a possession/knowledge factor held in the customer's app secure storage (Keychain or KeyStore).
-- **Two-directional** — the customer proves identity to the agent; the agent proves the institution's identity back. This is a stronger posture than the regulation's minimum.
-- **Offline derivation** — tokens are computed locally, reducing exposure to server-side compromise.
-
-For voice-channel payment authorisation (a customer calling to authorise a high-value transfer), CANARY provides a spoken dynamic factor that replaces SMS OTP without requiring the customer to read digits aloud — reducing shoulder-surfing and interception risk.
+A time-based phrase changes with the counter. The application can check both
+directions with one seed. Either side holding that seed can generate both
+phrases. A successful check is repeatable within the accepted time window.
+The library makes no payment authorisation or two-factor decision.
 
 ### What gap remains
 
-The RBI framework focuses on payment transactions. CANARY is a call-verification protocol; it does not replace card-present authentication or replace the payment transaction itself. It addresses the authentication of the caller's identity in voice-channel interactions surrounding a payment.
+Assess payment verification, transaction approval and fraud controls separately.
 
 ---
 
@@ -116,9 +115,10 @@ CANARY does not operate at the platform layer. Its relevance to the Ofcom framew
 
 ### CANARY alignment
 
-- **Deepfake-resistance at the verification layer** — CANARY tokens cannot be derived from voice audio alone. A synthetic voice cannot satisfy a CANARY challenge without the shared secret (P1, P8).
-- **Duress signal** — call centres subject to Online Safety Act obligations around user welfare can use the silent duress path (P2, P5) to alert safety teams without exposing the caller.
-- **Audit trail** — `kind 28802` word-used events provide a cryptographically verifiable record of verification outcomes.
+A voice sample alone does not derive the key. An up-to-date phrase can be
+replayed, relayed or guessed. A configured duress result is a private input
+to an application response plan. The library cannot guarantee concealment
+or the delivery of an alert. A signed event records a signer's statement.
 
 ### What gap remains
 
@@ -140,13 +140,9 @@ Article 50 requires that AI-generated or AI-manipulated content be machine-reada
 
 ### CANARY alignment
 
-CANARY's positioning against Article 50 is **complementary, not overlapping**:
-
-- **Labelling is retroactive** — a deepfake label is applied to content after it is created. CANARY is real-time: it verifies the caller's identity at the moment of the interaction, before any action is taken.
-- **"Was this content AI-generated?"** is a different question from **"Is the person I am speaking with who they claim to be?"** CANARY answers the second question.
-- Organisations deploying CANARY alongside labelling-compliant AI systems achieve defence-in-depth: the AI system labels synthetic outputs, and CANARY verifies that the person initiating the interaction is authenticated.
-
-For institutions building voice-channel products subject to Article 50 (e.g., AI-generated voice assistants used in customer service), CANARY can serve as the authentication layer that verifies the human on the other end of the call, separate from whatever labelling mechanism is applied to AI-generated agent speech.
+A phrase comparison provides no evidence about whether audio is synthetic.
+It can supplement a call between enrolled parties. It cannot establish that
+a particular person is talking, or that they are acting freely.
 
 ### What gap remains
 
@@ -169,13 +165,9 @@ High-assurance use cases (e.g., opening a bank account, accessing healthcare rec
 
 ### CANARY alignment
 
-The EUDI Wallet creates an infrastructure on which verification layers can be built. CANARY is relevant at the **liveness proof** layer:
-
-- **In-person or remote enrolment** — during wallet onboarding or high-assurance credential issuance, a CANARY spoken-word challenge can serve as an additional liveness factor proving the holder is present and uncoerced.
-- **Seed stored in wallet** — the CANARY group seed could be provisioned as a wallet-held secret, with the wallet's security guarantees (hardware-backed secure element) protecting the seed.
-- **Coercion signal at the point of authentication** — the duress token path (P2, P5) remains relevant when the holder is being compelled to authenticate against their will.
-
-This integration pattern is at the design stage. The EUDI Wallet technical architecture (ARF — Architecture and Reference Framework) is still being finalised, and production-ready wallets do not yet exist. A concrete integration design will follow once the ARF stabilises.
+A wallet could protect a provisioned secret. The SDK does not implement
+wallet enrolment or establish physical presence, consent or absence of
+coercion. Any wallet integration requires its own assessment.
 
 ### What gap remains
 
@@ -196,13 +188,9 @@ The Confidence Method defines how a credential issuer can declare, within a cred
 
 ### CANARY alignment
 
-CANARY's security properties map directly onto the Confidence Method's intent:
-
-- **P1 (Token Unpredictability)** — a CANARY challenge-response proves the presenter possesses the shared secret. This can serve as a confidence method declaring "the subject must be able to produce the current CANARY token."
-- **P6 (Liveness Guarantee)** — liveness heartbeats provide ongoing proof of presence, not just point-in-time authentication.
-- **P8 (Timing Safety)** — constant-time verification ensures the confidence method cannot be gamed by timing analysis.
-
-A formal mapping between CANARY's protocol properties and the Confidence Method specification will be developed in Phase 4 of the regulatory positioning work, once the specification reaches Candidate Recommendation stage and its extension points are stable.
+A matching phrase can contribute evidence of a shared secret or access
+to a current token. A heartbeat shows receipt of a signal. Neither guarantees
+human presence. No formal binding to this credential mechanism is implemented.
 
 ### What gap remains
 
@@ -223,20 +211,18 @@ SCA requires authentication that uses two or more of: something the customer **k
 
 ### CANARY alignment
 
-For voice-channel payment authorisation, CANARY provides both a knowledge factor (shared seed, known only to the customer and institution) and an element of the possession factor (the seed is stored in the customer's device secure storage behind device biometrics or PIN):
-
-- **Knowledge factor** — the CANARY seed functions as a shared secret. Only the customer's enrolled device can derive the current token.
-- **Possession factor** — the seed is stored in Keychain (iOS) or KeyStore (Android), accessible only via device authentication. The device itself is the possession element.
-- **Dynamic linking** — CANARY tokens rotate on a time-based counter. Tokens are not reusable (P4: Replay Resistance). For transaction-specific linking, the session namespace and role identifiers can be constructed to include transaction context.
-- **Timing safety** — constant-time token comparison (P8) prevents timing attacks on the authentication path.
-
-For FCA SCA purposes, CANARY is best positioned as the voice-channel authentication layer that satisfies the knowledge and possession requirements when a customer is calling to authorise a payment — replacing SMS OTP (which satisfies possession only, weakly) with a cryptographically stronger spoken-word alternative.
-
-The FCA's updated technical standards also move toward risk-based authentication, allowing providers to apply reduced friction for low-risk transactions. CANARY's counter-based rotation and configurable tolerance window support risk-tiered deployment.
+The [FCA technical standards, Chapter 2, Article 9](https://handbook.fca.org.uk/technical-standards/s140c1225)
+address independence of authentication elements. The verifier checks one
+derived phrase. It does not check an independent device, PIN or biometric
+proof. Storing a seed on a device cannot establish two independent elements
+from this check. Keep payment authorisation separate.
 
 ### What gap remains
 
-SCA requires authentication codes to be "dynamically linked" to the specific transaction amount and payee for remote electronic payments. Standard CANARY sessions use time-based or burn-after-use counters, not transaction-specific inputs. Integrators requiring transaction-linked codes should use a session namespace or counter derived from transaction parameters — this is supported by the CANARY API but requires application-level design. See INTEGRATION.md (Pattern 1) for the recommended server-side derivation pattern.
+A namespace changes the derivation input. Short outputs can still collide.
+The session does not show the payer the amount or payee, capture consent,
+or bind an authorisation to a unique transaction. Evaluate these controls
+in the payment system separately.
 
 ---
 
@@ -295,11 +281,10 @@ The guidance is technology-neutral. It does not mandate HMAC-based authenticatio
 
 ### CANARY alignment
 
-- **Replaces SMS OTP in voice-channel authentication** — CANARY tokens are derived from a shared secret unavailable to phishing or social engineering (P1: Token Unpredictability), addressing the FFIEC risk-assessment requirement for stronger authentication in higher-risk channels.
-- **No voiceprint generation** — CANARY does not create biometric identifiers within the meaning of BIPA or analogous state laws. The spoken words are protocol tokens, not measurements of the caller's biological characteristics.
-- **Replay resistance** — counter-rotation ensures tokens expire and cannot be replayed (P4), satisfying layered-security expectations in FFIEC guidance.
-- **Coercion signal** — the duress path (P2, P5) is relevant for customer-facing financial service call centres where customer safety obligations apply.
-- **STIR/SHAKEN complement** — STIR/SHAKEN authenticates the call's network origin; CANARY authenticates the caller's identity within the call. They operate at different layers and are complementary rather than overlapping.
+Neither local derivation nor the origin of a call prevents a live relay.
+Rotating words remain reusable while in tolerance. The SDK compares token
+text without measuring voices. Review any recording, logging or biometric
+processing introduced by the host application separately.
 
 ### Gap
 
@@ -360,11 +345,10 @@ The CDR framework mandates strong authentication for data holders (banks) and da
 
 ### CANARY alignment
 
-- **CPS 234 control adequacy** — CANARY provides a control commensurate with the modern deepfake threat for ADIs operating voice channels. Deploying CANARY as a voice-channel authentication layer supports a CPS 234 argument that the institution's information security capability has been updated to reflect current threats (P1: Token Unpredictability — token cannot be derived from a cloned voice).
-- **No biometric data** — CANARY does not generate voiceprints or biometric templates. The spoken words are HMAC-derived protocol tokens, not biometric measurements, and do not trigger the heightened consent requirements for biometric information under the Australian Privacy Principles.
-- **Coercion resistance** — the duress path (P2, P5) is relevant for financial call centres operating under customer duty-of-care obligations.
-- **Essential Eight MFA alignment** — CANARY's shared-secret architecture is stronger than SMS OTP. It satisfies the spirit of Essential Eight MFA requirements at Maturity Level 2, and at Maturity Level 3 when the seed is stored in a hardware-backed secure element.
-- **Liveness heartbeat** — the liveness mechanism (P6) provides ongoing proof-of-presence, relevant to high-assurance CDR and banking interactions.
+The library derives words and checks input. It cannot assess device custody,
+phishing resistance or MFA maturity. An application must evaluate the whole
+verification flow, including enrolment, recovery, logging and response to
+a possible distress signal.
 
 ### Gap
 
@@ -425,11 +409,10 @@ The PDPC has published advisory guidelines on biometric data that clarify how th
 
 ### CANARY alignment
 
-- **TRM Guidelines risk-proportionate control** — CANARY provides a voice-channel authentication control that exceeds the security level of SMS OTP, directly addressing MAS expectations for higher-risk channel authentication. The HMAC-derived token cannot be replicated by a caller in possession of only the customer's voice audio (P1: Token Unpredictability).
-- **Notice 655 MFA principle** — the CANARY shared-secret + device-held seed architecture delivers a knowledge factor (the seed) and a possession factor (the device), satisfying the two-factor requirement in spirit for voice-channel interactions. This is an architecture argument — formal Notice 655 compliance analysis requires institution-level legal assessment.
-- **No biometric data generated** — CANARY tokens are HMAC-SHA256 outputs, not voiceprints. The protocol does not create personal data within the meaning of the PDPA beyond what the institution already holds about its customer. This is a meaningful advantage for PDPA compliance assessments.
-- **Duress signal** — the silent duress path (P2, P5) is relevant for Singapore financial institutions operating under MAS expectations for customer protection in voice channels.
-- **Replay resistance** — counter rotation (P4) satisfies the replay-prevention expectations implied by MAS TRM Guidelines Section 11.
+A seed and its storage location describe one source of phrase material.
+The application must assess separate factors, replay controls, privacy and
+response policy. Clock-based rotation permits reuse within the accepted
+window. Fixed handoffs require durable, atomic consumption by the verifier.
 
 ### Gap
 

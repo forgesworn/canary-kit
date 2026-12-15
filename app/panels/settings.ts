@@ -115,7 +115,7 @@ export function renderSettings(container: HTMLElement): void {
 
   container.innerHTML = `
     <div class="settings-drawer" id="settings-drawer">
-      <button class="settings-toggle" id="settings-toggle">
+      <button class="settings-toggle" id="settings-toggle" aria-expanded="${_drawerOpen}" aria-controls="settings-body">
         <span>Group Settings</span>
         <span class="settings-chevron" style="${_drawerOpen ? 'transform: rotate(90deg);' : ''}">&#9658;</span>
       </button>
@@ -257,6 +257,7 @@ export function renderSettings(container: HTMLElement): void {
     const body = document.getElementById('settings-body')!
     const chevron = container.querySelector('.settings-chevron') as HTMLElement
     body.hidden = !_drawerOpen
+    document.getElementById('settings-toggle')!.setAttribute('aria-expanded', String(_drawerOpen))
     chevron.style.transform = _drawerOpen ? 'rotate(90deg)' : ''
   })
 

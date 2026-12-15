@@ -18,7 +18,7 @@ test.describe('Online sync: join', () => {
     const ctxA = await browser.newContext({ baseURL, bypassCSP: true })
     const pageA = await ctxA.newPage()
     await seedRelayUrl(pageA, relayUrl)
-    await pageA.goto('/')
+    await pageA.goto('/app/')
     await loginWithNsec(pageA, ALICE_NSEC)
     await createGroup(pageA, 'Synced Team', { mode: 'online' })
 
@@ -32,12 +32,12 @@ test.describe('Online sync: join', () => {
     const ctxB = await browser.newContext({ baseURL, bypassCSP: true })
     const pageB = await ctxB.newPage()
     await seedRelayUrl(pageB, relayUrl)
-    await pageB.goto('/')
+    await pageB.goto('/app/')
     await loginWithNsec(pageB, BOB_NSEC)
 
     // Accept invite via binary join URL
     const hash = new URL(inviteUrl).hash
-    await pageB.goto(`http://localhost:5173/${hash}`)
+    await pageB.goto(`http://localhost:5173/app/${hash}`)
     await pageB.waitForSelector('#binary-join-modal[open]', { timeout: 5000 })
     await pageB.fill('#binary-join-confirm', confirmCode)
     await pageB.click('#binary-join-accept')

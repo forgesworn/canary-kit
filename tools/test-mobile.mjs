@@ -176,7 +176,17 @@ try {
   if (!live) {
     const file = await phone(pathToFileURL(join(root, 'canary-local.html')).href)
     await manualPair(file,'File friend',true);await visible(file,'#hear')
-    assert.equal(await file.locator('#say').isVisible(), true)
+    // Listen opens first. Reveal only our own phrases on the Speak tab.
+    assert.equal(await file.locator('#say').isVisible(), false)
+    await file.locator('#call-speak').click()
+    for (const selector of ['#say', '#signal']) {
+      await visible(file, selector)
+      assert.match(await file.locator(selector).innerText(), /^[a-z]+\s+[a-z]+$/i)
+    }
+    assert.equal(await file.locator('#hear').isVisible(), false)
+    await file.locator('#open-check').click()
+    await visible(file, '#hear')
+    assert.equal(await file.locator('#signal').isVisible(), false)
   }
   // Exercise actual service-worker install and offline reload, locally and live.
   let offlineUrl = address

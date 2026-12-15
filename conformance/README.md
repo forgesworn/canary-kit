@@ -6,9 +6,10 @@ A language-independent set of test vectors for validating any implementation of 
 
 ## Quick Start
 
-1. **Load `vectors.json`** — parse the JSON file. Each top-level key is a test section (e.g. `derive`, `duress`, `liveness`, `beacon`). Each section contains an `inputs` lookup table and an array of `vectors`.
-2. **Verify the wordlist checksum** — compute SHA-256 over the raw bytes of `wordlist-en-v1.txt` and compare against `vectors.json > wordlist.sha256`. See [Wordlist Integrity](#wordlist-integrity) for normalisation rules.
-3. **Run each vector** — for every vector in every section, feed the referenced inputs into your implementation and assert that the output matches the expected value.
+1. Parse `vectors.json`. Verify `wordlist_sha256` and the index spot checks.
+2. Run `universal`, `group`, `counter` and `beacon` cases. Resolve input references where present. Test expected errors as well as successful results.
+3. For `sessions`, use `universal.inputs.secret` and the given preset, namespace, roles and Unix time. Each identity equals its role. Compare normal and duress phrases for both parties, then verify in both directions. See [CANARY.md](../CANARY.md#directional-pair-pattern).
+4. Run `node tools/protocol-examples.mjs` to check the published tables. Pass `--write` to refresh them after reviewing fixture changes.
 
 ---
 
@@ -97,8 +98,8 @@ Given the raw HMAC-SHA256 output bytes:
 |-------------|-----------|
 | **Word** (1 word) | `uint16_be(bytes[0:2]) mod 2048` → 0-based index into wordlist |
 | **Phrase** (N words) | Consecutive 2-byte windows: bytes 0–1 → word 1, bytes 2–3 → word 2, bytes 4–5 → word 3, … Space-separated. |
-| **PIN** | `uint16_be(bytes[0:2]) mod 10^digits`, zero-padded to `digits` characters |
-| **Hex** | Lowercase hexadecimal of the full 32-byte HMAC output |
+| **PIN** | First N bytes, big-endian, modulo 10^digits, zero-padded. For 1–10 digits use 2, 2, 3, 3, 3, 4, 4, 5, 5, 6 bytes respectively. |
+| **Hex** | Lowercase hexadecimal truncated to the requested character count (default 8) |
 
 `uint16_be(b)` is `(b[0] << 8) | b[1]` — big-endian unsigned 16-bit integer.
 
@@ -143,7 +144,7 @@ The forbidden set uses **2× maxTolerance** in each direction to account for wor
 
 ## Wordlist Integrity
 
-The SHA-256 checksum stored in `vectors.json` under `wordlist.sha256` is computed over the **raw file bytes** of `wordlist-en-v1.txt` using UTF-8 encoding and **LF line endings**.
+The SHA-256 checksum stored in `vectors.json` under `wordlist_sha256` is computed over the **raw file bytes** of `wordlist-en-v1.txt` using UTF-8 encoding and **LF line endings**.
 
 Implementations on Windows must normalise CRLF → LF before hashing (i.e. replace `\r\n` with `\n` throughout the file content before computing the digest).
 
@@ -151,30 +152,10 @@ The file contains one word per line with **no trailing newline** after the final
 
 ---
 
-## vectors.json Schema
+## Reading the fixtures
 
-```
-{
-  "wordlist": {
-    "file": "wordlist-en-v1.txt",
-    "sha256": "<64-char hex>"
-  },
-  "<section>": {
-    "inputs": {
-      "<key>": <value>,
-      ...
-    },
-    "vectors": [
-      {
-        "<param>": "<input_key>",  // references inputs by key
-        "expected": "<output>"
-      },
-      ...
-    ]
-  }
-}
-```
-
-The `inputs` object is a **named lookup table**. Vector entries reference inputs by key rather than embedding values directly — for example, `"seed": "seed_1"` means look up `inputs.seed_1` and use that value as the `seed` argument.
-
-All hex strings are full-length: 64 characters for 32-byte (256-bit) values. Numeric values (counter, interval, digits, maxTolerance) are JSON numbers.
+The top-level `version` identifies this fixture format. Secrets use hex.
+Counter values are JSON numbers. Text is UTF-8. The expected output can
+be a string, an object or an expected error, depending on the function.
+U-11 and U-12 use ordinary contexts. Only S-01 and S-02 describe sessions.
+For the base protocol see the [Spoken Token suite](https://github.com/forgesworn/spoken-token/tree/v2.2.0/conformance).

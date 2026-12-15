@@ -6,10 +6,10 @@
 
 :root {
   /* Backgrounds — deep slate, not pure black */
-  --bg-deep:    #0a0e17;
-  --bg-surface: #111827;
-  --bg-raised:  #1a2235;
-  --bg-hover:   #222d42;
+  --bg-deep:    #0d181d;
+  --bg-surface: #132126;
+  --bg-raised:  #1b2b31;
+  --bg-hover:   #253b41;
 
   /* Amber accent — warm, trustworthy, signal */
   --amber-50:  #fffbeb;
@@ -20,6 +20,10 @@
   --amber-500: #f59e0b;
   --amber-600: #d97706;
   --amber-700: #b45309;
+
+  --action: #ffcf56;
+  --action-hover: #ffdd84;
+  --action-ink: #201b0c;
 
   /* Semantic status */
   --verified:    #34d399;
@@ -32,10 +36,10 @@
   --failed-bg:   rgba(248, 113, 113, 0.08);
 
   /* Text */
-  --text-primary:   #e2e8f0;
-  --text-secondary: #94a3b8;
-  --text-muted:     #64748b;
-  --text-bright:    #f8fafc;
+  --text-primary:   #e0e9e6;
+  --text-secondary: #b1c0c5;
+  --text-muted:     #91a6ab;
+  --text-bright:    #f8f5eb;
 
   /* Borders */
   --border:       rgba(148, 163, 184, 0.10);
@@ -44,10 +48,10 @@
   /* Typography */
   --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
   --font-mono:    'IBM Plex Mono', 'Courier New', monospace;
-  --font-body:    'IBM Plex Mono', 'Menlo', 'Consolas', 'Courier New', monospace;
+  --font-body:    -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 
   /* Layout */
-  --sidebar-width: 320px;
+  --sidebar-width: clamp(14rem, 18vw, 18rem);
   --header-height: 56px;
   --content-max:   100%;
 

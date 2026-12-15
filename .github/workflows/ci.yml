@@ -14,20 +14,34 @@ jobs:
         node-version: [24]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
       - run: npm run check:signet-login
       - run: npm run check:signet-conformance
+      - run: node tools/protocol-examples.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run typecheck:local
       - run: npm run build
+      - run: npx tsc --ignoreConfig --noEmit --skipLibCheck --module Node16 --target es2022 --strict --types node examples/*.ts
+      - run: node tools/test-examples.mjs
       - run: npm run build:app
       - run: npx vitest run --coverage
       - run: npx playwright install --with-deps chromium webkit
+      - name: Check the public protocol examples and calculator
+        run: |
+          npx tsc -p app/spoken-token --noEmit
+          node tools/test-spoken-site.mjs
+      - name: Test live protocol checks from a manually selected branch without deploying
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        env:
+          SPOKEN_CHROMIUM_ONLY: '1'
+        run: SPOKEN_SITE_URL="$(node -p 'require("./package.json").homepage')" node tools/test-spoken-site.mjs
+      - name: Exercise the standalone Vouch file and offline unlock
+        run: npm run build:local && npm run test:local
       - name: Build Vouch web fixtures
         run: npm run build:local -- --fixtures
       - name: Check moving QR setup and encrypted copies
@@ -53,7 +67,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -77,3 +91,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run live Canary and Signet smoke
         run: npm run test:e2e:live-smoke
+      - name: Check live Spoken Token examples, calculator and directory routing
+        env:
+          SPOKEN_CHROMIUM_ONLY: '1'
+        run: SPOKEN_SITE_URL="$(node -p 'require("./package.json").homepage')" node tools/test-spoken-site.mjs

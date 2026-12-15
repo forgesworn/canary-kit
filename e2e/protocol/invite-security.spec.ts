@@ -23,7 +23,7 @@ function encodeInviteUrl(bytes: Uint8Array, baseUrl: string): string {
   const base64 = btoa(binary)
   const b64url = base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const origin = new URL(baseUrl).origin
-  return `${origin}/#inv/${b64url}`
+  return `${origin}/app/#inv/${b64url}`
 }
 
 /** Try to accept a tampered invite — expects failure (alert or modal stays open). */
@@ -41,7 +41,7 @@ async function expectInviteRejection(
   page.on('dialog', dialogHandler)
 
   const hash = new URL(inviteUrl).hash
-  await page.goto(`/${hash}`)
+  await page.goto(`/app/${hash}`)
 
   const loginScreen = page.locator('.lock-screen')
   if (await loginScreen.isVisible({ timeout: 1000 }).catch(() => false)) {
@@ -77,7 +77,7 @@ test.describe('Invite security', () => {
     let ctxB: BrowserContext | undefined
     try {
       const pageA = await ctxA.newPage()
-      await pageA.goto('/')
+      await pageA.goto('/app/')
       await loginOffline(pageA, 'Alice')
       await createGroup(pageA, 'Security Test')
       const { inviteUrl, confirmCode } = await createInvite(pageA)
@@ -89,7 +89,7 @@ test.describe('Invite security', () => {
 
       ctxB = await browser.newContext({ baseURL })
       const pageB = await ctxB.newPage()
-      await pageB.goto('/')
+      await pageB.goto('/app/')
 
       const alertMsg = await expectInviteRejection(pageB, tamperedUrl, confirmCode, 'Bob')
       // Either an alert was shown or the modal remains open — both indicate rejection
@@ -107,7 +107,7 @@ test.describe('Invite security', () => {
     let ctxB: BrowserContext | undefined
     try {
       const pageA = await ctxA.newPage()
-      await pageA.goto('/')
+      await pageA.goto('/app/')
       await loginOffline(pageA, 'Alice')
       await createGroup(pageA, 'Security Test')
       const { inviteUrl, confirmCode } = await createInvite(pageA)
@@ -123,7 +123,7 @@ test.describe('Invite security', () => {
 
       ctxB = await browser.newContext({ baseURL })
       const pageB = await ctxB.newPage()
-      await pageB.goto('/')
+      await pageB.goto('/app/')
 
       const alertMsg = await expectInviteRejection(pageB, tamperedUrl, confirmCode, 'Bob')
       const modalStillOpen = await pageB.locator('#binary-join-modal[open]').isVisible().catch(() => false)
@@ -140,14 +140,14 @@ test.describe('Invite security', () => {
     let ctxB: BrowserContext | undefined
     try {
       const pageA = await ctxA.newPage()
-      await pageA.goto('/')
+      await pageA.goto('/app/')
       await loginOffline(pageA, 'Alice')
       await createGroup(pageA, 'Security Test')
       const { inviteUrl } = await createInvite(pageA)
 
       ctxB = await browser.newContext({ baseURL })
       const pageB = await ctxB.newPage()
-      await pageB.goto('/')
+      await pageB.goto('/app/')
 
       // Supply an entirely wrong confirm code — the CANARY word check should fail
       const alertMsg = await expectInviteRejection(pageB, inviteUrl, 'wrong code here', 'Bob')
@@ -165,7 +165,7 @@ test.describe('Invite security', () => {
     let ctxB: BrowserContext | undefined
     try {
       const pageA = await ctxA.newPage()
-      await pageA.goto('/')
+      await pageA.goto('/app/')
       await loginOffline(pageA, 'Alice')
       await createGroup(pageA, 'Security Test')
       const { inviteUrl } = await createInvite(pageA)
@@ -177,7 +177,7 @@ test.describe('Invite security', () => {
 
       ctxB = await browser.newContext({ baseURL })
       const pageB = await ctxB.newPage()
-      await pageB.goto('/')
+      await pageB.goto('/app/')
       await loginOffline(pageB, 'Bob')
 
       // Track any console errors from the app
@@ -189,7 +189,7 @@ test.describe('Invite security', () => {
       // The app shows a toast error when the version byte is invalid,
       // because unpackInvite() throws before the join modal is created.
       const hash = new URL(tamperedUrl).hash
-      await pageB.goto(`/${hash}`)
+      await pageB.goto(`/app/${hash}`)
       await pageB.waitForTimeout(1500)
 
       // The join modal should NOT be open (the error is caught before it renders)
