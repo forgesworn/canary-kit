@@ -1,3 +1,12 @@
+## 2.14.3 (2026-12-16)
+
+### Bug Fixes
+
+- move @hono/node-server to 2.1.13 in /push-server (#141) (deps)
+- bump hono to 4.13.18 in /push-server (#118) (deps)
+
+
+
 ## 2.14.2 (2026-12-13)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "canary-kit",
-  "version": "2.14.2",
+  "version": "2.14.3",
   "description": "Verify someone you know, even when you can’t trust their voice. Open protocol for shared-secret call checks.",
   "type": "module",
   "main": "./dist/index.js",
