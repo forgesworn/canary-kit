@@ -1,3 +1,11 @@
+## 2.15.0 (2026-12-17)
+
+### Features
+
+- use the offline ForgeSworn camera reader
+
+
+
 ## 2.14.3 (2026-12-16)
 
 ### Bug Fixes
