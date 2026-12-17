@@ -46,7 +46,7 @@ Install first or use an encrypted backup to migrate.
 - Canary Kit's `deriveToken` / `deriveDuressToken`, backed by **Spoken Token**,
   remain the spoken-word engine. Existing pair references and call derivation
   stay unchanged; the new optical setup profile reuses existing crypto primitives.
-  No WASM runtime is introduced.
+  The camera worker uses an embedded WebAssembly QR reader with a TypeScript fallback.
 - The existing **Nostr Tools NIP-44** implementation encrypts remote pairing.
   **Nostr Attestations** remains the signed private-vouch format. These operate
   locally; no Nostr account, relay, public graph or remote signer is introduced.

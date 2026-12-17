@@ -12,7 +12,7 @@ spec = importlib.util.spec_from_file_location("check_builds", pathlib.Path(__fil
 checks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checks)
 
-PAGE = b'''<head><meta name="vouch-runtime" content="native"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'"></head>'''
+PAGE = b'''<head><meta name="vouch-runtime" content="native"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; frame-src 'none'; worker-src blob:; manifest-src 'none'"></head>'''
 
 
 class PackagingTests(unittest.TestCase):
@@ -20,6 +20,10 @@ class PackagingTests(unittest.TestCase):
         checks.check_page(PAGE)
         for page in (PAGE.replace(b'content="native"', b'content="web"'),
                      PAGE.replace(b"connect-src 'none'", b"connect-src 'self'"),
+                     PAGE.replace(b"worker-src blob:", b"worker-src 'self' blob:"),
+                     PAGE.replace(b"worker-src blob:", b"worker-src https:"),
+                     PAGE.replace(b"worker-src blob:", b"worker-src 'none'"),
+                     PAGE.replace(b"worker-src blob:;", b""),
                      PAGE + b'<script src="https://example.test/app.js"></script>',
                      PAGE + b'<link rel="manifest" href="manifest.json">'):
             with self.assertRaises(ValueError):
