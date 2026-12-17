@@ -40,9 +40,13 @@ def check_page(page):
             if parts[0] in directives:
                 raise ValueError("Duplicate bundled CSP directive")
             directives[parts[0]] = parts[1:]
-    for name in ("default-src", "connect-src", "frame-src", "worker-src", "manifest-src"):
+    for name in ("default-src", "connect-src", "frame-src", "manifest-src"):
         if directives.get(name) != ["'none'"]:
             raise ValueError(f"Bundled CSP must disable {name}")
+    # The camera starts its bundled decoder from a Blob. Neither the
+    # worker nor the embedded WASM reader needs a network connection.
+    if directives.get("worker-src") != ["blob:"]:
+        raise ValueError("Bundled CSP must allow only blob workers")
     for tag, attrs in parsed.tags:
         if (tag == "script" and "src" in attrs) or (tag == "link" and "href" in attrs):
             raise ValueError("Native page must bundle scripts and omit linked resources")

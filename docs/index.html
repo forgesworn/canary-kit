@@ -1,36 +1,82 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en-GB">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CANARY — Deepfake-proof Verification</title>
-    <meta name="description" content="Deepfake-proof identity verification. Open protocol, minimal dependencies. CANARY protocol demo." />
-    <meta name="theme-color" content="#f59e0b">
-    <link rel="manifest" href="./manifest.json">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102226">
+    <meta name="description" content="Set up Canary with people you trust, then compare a changing phrase on a call. Try a practice call or open the app.">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <title>Canary — Check a familiar voice on a call</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
-    <link rel="icon" href="./favicon.ico" sizes="32x32">
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' wss: https:; worker-src 'self' blob:">
-    <!-- Restore theme before first paint to avoid flash -->
-    <script src="./theme-init.js"></script>
-    <script type="module" crossorigin src="./assets/index-gjL0x6IW.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/chunk-QTnfLwEv.js">
-    <link rel="modulepreload" crossorigin href="./assets/types-C4CFP7V4.js">
-    <link rel="modulepreload" crossorigin href="./assets/utils-BKa5XZQI.js">
-    <link rel="modulepreload" crossorigin href="./assets/connect-CR1o--Iy.js">
-    <link rel="modulepreload" crossorigin href="./assets/persona-tree-Bj_vowVF.js">
-    <link rel="modulepreload" crossorigin href="./assets/state-bZTa5D05.js">
-    <link rel="modulepreload" crossorigin href="./assets/sha2-BVaAH8hI.js">
-    <link rel="modulepreload" crossorigin href="./assets/hmac-BoYH8Ta2.js">
-    <link rel="modulepreload" crossorigin href="./assets/base-eQgr18fE.js">
-    <link rel="modulepreload" crossorigin href="./assets/persona--Nt5lgWe.js">
-    <link rel="modulepreload" crossorigin href="./assets/persona-BPEQFwWF.js">
-    <link rel="modulepreload" crossorigin href="./assets/escape-B_Hg2WOy.js">
-    <link rel="modulepreload" crossorigin href="./assets/pure-BiP5h0gQ.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DIKckk74.css">
+    <link rel="manifest" href="./manifest.json">
+    <script src="./theme-init.js?v=3" data-landing></script>
+    <link rel="stylesheet" crossorigin href="./assets/landing-Bjklo6yu.css">
+    <link rel="stylesheet" crossorigin href="./assets/fonts-DGEiBIkb.css">
   </head>
   <body>
-    <div id="app"></div>
-    <script src="./sw-register.js"></script>
+    <header class="wrap">
+      <a class="brand" href="#top" aria-label="Canary home">
+        <svg viewBox="0 0 42 42" aria-hidden="true" fill="currentColor">
+          <path d="M4 36l3-8C11 18 18 19 21 11a8 8 0 0 1 15 1l5 2-6 2c-1 10-9 16-21 14l-7 7 1-5z"/>
+          <circle cx="30" cy="11" r="1.8" fill="#102226"/>
+          <path d="M9 28q13-1 16-11M16 30l-1 5m6-5 1 5" fill="none" stroke="#102226" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>CANARY
+      </a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="./spoken-token/index.html">Spoken Token</a>
+        <a class="open" href="./app/">Open app <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main>
+      <section class="intro wrap">
+        <div>
+          <h1>A familiar voice.<br><em>A second check.</em></h1>
+          <p>Voices can be copied. Set up Canary with people you trust, then compare a short phrase on a call. The words change over time.</p>
+          <div class="links">
+            <a class="action" href="./app/">Open Canary <span aria-hidden="true">→</span></a>
+            <a href="#practice">Try an example <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+        <div class="illustration" aria-hidden="true">
+          <svg viewBox="0 0 600 340" fill="none" stroke="currentColor">
+            <circle cx="302" cy="173" r="150" opacity=".26"/>
+            <circle cx="302" cy="173" r="170" stroke-dasharray="1 6" opacity=".55"/>
+            <path d="M408 82q6 7 4 15m6-22q11 11 8 23m3-31q16 14 12 33" stroke-width="2.7" stroke-linecap="round"/>
+            <path d="M142 70q1 11 9 12-8 1-9 12-1-11-9-12 8-1 9-12M469 226q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9M212 17q1 5 5 6-4 1-5 6-1-5-5-6 4-1 5-6" fill="currentColor"/>
+          </svg>
+          <img src="./assets/songbird-BapLkENT.webp" width="1536" height="1024" fetchpriority="high" alt="">
+        </div>
+      </section>
+      <section id="how">
+        <div class="walkthrough wrap">
+          <div>
+            <h2>How it works</h2>
+            <ol>
+              <li><strong>Set up together</strong>Create a group before you need it. Invite the people you trust privately.</li>
+              <li><strong>Ask for the words</strong>On a call, ask the other person for the current phrase. Select their name in Canary and check the words they say.</li>
+              <li><strong>Know when to call back</strong>A match alone can’t prove who’s speaking. If you’re unsure, hang up and call a number you already trust.</li>
+            </ol>
+          </div>
+          <fieldset id="practice">
+            <legend>Practice call</legend>
+            <input id="mismatch" type="checkbox">
+            <label for="mismatch">Try a mismatch</label>
+            <div class="call"><span>The caller says</span><q>willow river</q></div>
+            <div class="call"><span>Canary expects for them</span><b>willow <span class="same">river</span><span class="different">garden</span></b></div>
+            <div role="status" aria-live="polite" aria-atomic="true">
+              <p class="same">Both phrases match. The caller said the expected words.</p>
+              <p class="different">The words differ. Stop and call back on a trusted number.</p>
+            </div>
+            <small>Practice words only. Never use this example on a real call.</small>
+          </fieldset>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a href="./spoken-token/index.html#calculator">Explore the odds <span aria-hidden="true">→</span></a>
+      <a href="https://github.com/forgesworn/canary-kit" rel="noreferrer">Source on GitHub <span aria-hidden="true">↗</span></a>
+    </footer>
   </body>
 </html>

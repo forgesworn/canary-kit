@@ -76,8 +76,8 @@ group keys still need whole-vault recovery and are not silently cloned.
 ## Existing technology and acceptance
 
 Canary Kit / Spoken Token, Nostr Attestations, Nostr Tools/Noble signatures and
-NIP-44, WebAuthn PRF and Web Crypto remain the engines. No WASM runtime or new
-cipher was added. My Signet's native Android NFC/nearby handshake remains a
+NIP-44, WebAuthn PRF and Web Crypto remain the engines. The camera worker alone uses the embedded
+WebAssembly QR reader, with TypeScript as a fallback. My Signet's native Android NFC/nearby handshake remains a
 separate implementation: this website cannot perform phone bumps and does not
 present a fake tap control. Its branding does not connect a Signet account.
 

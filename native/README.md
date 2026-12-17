@@ -81,7 +81,8 @@ npm run typecheck:local
 
 The native-only builder writes ignored `native/web/index.html`, includes the
 native privacy notice, removes manifest fetching, disables service workers and
-sets `connect-src 'none'`. It does not overwrite `canary-local.html` or publish
+sets `connect-src 'none'`. Only blob workers are allowed, so the QR camera
+can run the embedded reader offline. It does not overwrite `canary-local.html` or publish
 the website. `--fixtures` builds ignored browser fixtures without changing the
 committed standalone release. Icons are derived from the existing Signet mark.
 

@@ -106,8 +106,8 @@ four-letter recovery prefixes apply only to the separate 12-word recovery input.
 ## Camera and file behaviour
 
 Front-camera capture is requested only after entering Connect and protecting the
-vault. Audio is disabled. A switch-camera control is available. The bundled jsQR
-decoder processes local frames with a centre-crop retry; frames are not uploaded
+vault. Audio is disabled. A switch-camera control is available. The bundled ForgeSworn QR
+worker processes local frames with a centre-crop retry; frames are not uploaded
 or recorded. Capture stops on successful reveal, navigation, lock, pause and late
 permission grants after cancellation. There is no NFC, microphone, Bluetooth,
 WebRTC, socket, rendezvous or application network transport in this exchange.
