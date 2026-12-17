@@ -24,7 +24,7 @@ const styleHashes = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)]
 if (scriptHashes.length !== 2 || styleHashes.length !== 1 || !html.includes('<!-- LOCAL_CSP -->')) {
   throw new Error('Unexpected standalone output; cannot install the restrictive content security policy.')
 }
-const csp = `default-src 'none'; script-src ${scriptHashes.join(' ')}; style-src ${styleHashes.join(' ')}; connect-src ${native?"'none'":"'self'"}; worker-src ${native?"'none'":"'self'"}; manifest-src ${native?"'none'":"'self'"}; img-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`
+const csp = `default-src 'none'; script-src 'wasm-unsafe-eval' ${scriptHashes.join(' ')}; style-src ${styleHashes.join(' ')}; connect-src ${native?"'none'":"'self'"}; worker-src ${native?"blob:":"'self' blob:"}; manifest-src ${native?"'none'":"'self'"}; img-src 'self'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'`
 html = html.replace('<!-- LOCAL_CSP -->', `<meta http-equiv="Content-Security-Policy" content="${csp}">`)
 const thirdParty = [
   ['Canary Kit', 'LICENSE'],
@@ -38,7 +38,8 @@ const thirdParty = [
   ['Nostr Tools (offline signing and encryption only)', 'node_modules/nostr-tools/LICENSE'],
   ['Nostr Attestations (offline data format)', 'node_modules/nostr-attestations/LICENSE'],
   ['QR Code (ForgeSworn)', 'node_modules/@forgesworn/qr/LICENSE'],
-  ['jsQR (Apache-2.0)', 'node_modules/jsqr/LICENSE'],
+  ...['RUST-MIT', 'RUST-STDLIB-DEPENDENCIES', 'COMPILER-BUILTINS', 'LIBM', 'UNICODE-3.0']
+    .map(name => [name, 'node_modules/@forgesworn/qr/licenses/' + name + '.txt']),
 ]
 const notices = await Promise.all(thirdParty.map(async ([name, path]) => {
   let content = await readFile(resolve(root, path), 'utf8')

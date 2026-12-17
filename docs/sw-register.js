@@ -1,3 +1,7 @@
-// Service worker registration — extracted from inline script
-// to comply with Content-Security-Policy script-src 'self'.
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(function () {})
+// Scope the worker to the directory containing this script, even from /app/.
+if ('serviceWorker' in navigator && document.currentScript?.src) {
+  const registration = new URL(document.currentScript.src)
+  const worker = new URL('sw.js', registration)
+  worker.search = registration.search
+  navigator.serviceWorker.register(worker).catch(() => {})
+}

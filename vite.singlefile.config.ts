@@ -36,10 +36,13 @@ export default defineConfig({
         const page = String(html.source)
           .replace(/<script src="\.\.\/[^"]+"><\/script>/g, '')
           .replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]+>/g, '')
+          .replace(/^[ \t]+$/gm, '')
         const script = page.match(/<script type="module"[^>]*>([\s\S]*?)<\/script>/)?.[1]
         if (!script) throw new Error('Missing standalone script')
         const hash = createHash('sha256').update(script).digest('base64')
-        html.source = page.replace("script-src 'self'", `script-src 'sha256-${hash}'; font-src data:`)
+        html.source = page
+          .replace("script-src 'self' 'wasm-unsafe-eval'", `script-src 'sha256-${hash}' 'wasm-unsafe-eval'; font-src data:`)
+          .replace("connect-src 'self'", "connect-src 'self' data:")
       },
     },
   }],
